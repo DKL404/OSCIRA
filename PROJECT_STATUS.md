@@ -47,13 +47,13 @@ STRATUM's product direction combines sound creation, sound shaping and sound und
 - **Manual FL Studio acceptance, reported 29 November 2026.** The user confirmed successful acceptance of the rebranding, installation, interface and functionality exercised. Phase Cut and the OSCIRA wordmark are approved as official product branding.
 - **Coverage boundary.** The report did not enumerate individual older-project recall, rescan/cache, automation, preset/favourite, macro, DPI or save/reopen cases. Results for individual scenarios outside the reported run remain unconfirmed.
 - Accepted Oscira binary SHA-256: 547578E3376FFACA0E07116EB9226F680092DC213DE06643A3115F918F9CE4D0. The active project is C:/Development/OSCIRA. C:/Development/STRATUM remains the historical backup.
-- Next milestone: prepare the private OSCIRA repository, with main as its default branch and accepted v0.6.1.1 as the initial verified checkpoint. Owner and tracked-file review are pending. No remote has been created and source has not been uploaded. Begin v0.6.2 Dark Precision Live after repository setup.
+- The private OSCIRA source repository was established at the accepted v0.6.1.1 checkpoint.
 
-### Private OSCIRA repository — local preparation
+### Private OSCIRA repository
 
-- Prepare a source-only main branch from accepted v0.6.1.1. The intended first tag is v0.6.1.1. Earlier milestone builds and all six recorded rollback binaries remain outside the repository.
-- Proposed tracked inputs are Source, Tests, Assets, CMakeLists.txt, .gitignore, README.md, AGENTS.md and PROJECT_STATUS.md. Retain the pinned JUCE FetchContent declaration and bundled font licence notices.
-- The initial commit and annotated tag are pending staged-file review and local author identity. Remote owner, URL and Private visibility must be verified before uploading. v0.6.2 has not started.
+- GitHub repository: https://github.com/DKL404/OSCIRA. Authenticated verification confirmed DKL404 ownership, Private visibility, push access and main as the default branch.
+- The accepted source baseline is commit `bc8387a93b8198fe371f3b00b791b2b844a8a312`, with annotated tag `v0.6.1.1`. The branch and tag were verified on GitHub. All 52 tracked files matched the tested source export, which built the Windows x64 Release VST3 and passed CTest 1/1.
+- The pinned JUCE dependency and bundled font licence notices are tracked. The six historical rollback binaries remain outside the repository. v0.6.2 has not started.
 
 ### v0.6.2 — Dark Precision Live, direction accepted for planning
 
