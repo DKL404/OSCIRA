@@ -23,6 +23,7 @@ StratumProcessor::StratumProcessor()
 void StratumProcessor::prepareToPlay(double sampleRate, int)
 {
     previewSampleRate.store(sampleRate, std::memory_order_relaxed);
+    capture.resetStream(sampleRate);
     effects.prepare(sampleRate);
     synthesiser.engine.prepare(sampleRate);
     synthesiser.setCurrentPlaybackSampleRate(sampleRate);
@@ -33,6 +34,7 @@ void StratumProcessor::releaseResources()
 {
     synthesiser.allNotesOff(0, false);
     effects.reset();
+    capture.resetStream(0.0);
 }
 
 double StratumProcessor::getTailLengthSeconds() const
@@ -75,6 +77,10 @@ void StratumProcessor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiB
                 samples[i] = std::copysign(0.8f + 0.2f * excess / (0.2f + excess), samples[i]);
         }
     }
+
+    if (capture.requested() && audio.getNumChannels() > 0)
+        capture.capture(audio.getReadPointer(0), audio.getNumChannels() > 1 ? audio.getReadPointer(1) : nullptr,
+                        static_cast<std::size_t>(audio.getNumSamples()));
 
     midi.clear();
 }

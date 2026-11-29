@@ -2,6 +2,7 @@
 
 #include "SynthVoice.h"
 #include "PatchState.h"
+#include "AnalysisCapture.h"
 
 class StratumProcessor final : public juce::AudioProcessor
 {
@@ -31,6 +32,7 @@ public:
     void setStateInformation(const void*, int) override;
 
     double getPreviewSampleRate() const noexcept { return previewSampleRate.load(std::memory_order_relaxed); }
+    oscira::AnalysisCapture& analysisCapture() noexcept { return capture; }
     Parameters parameters;
     PatchState patch { parameters };
 
@@ -40,4 +42,5 @@ private:
     std::array<SynthVoice*, 8> voices {};
     ModulatedSynthesiser synthesiser;
     EffectsRack effects;
+    oscira::AnalysisCapture capture;
 };

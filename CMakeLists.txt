@@ -48,6 +48,8 @@ target_sources(STRATUM PRIVATE
     Source/PatchState.cpp
     Source/PresetBrowser.cpp
     Source/SynthesisPanel.cpp
+    Source/AnalysisCapture.cpp
+    Source/OutputAnalysis.cpp
     Source/PluginProcessor.cpp
     Source/SynthVoice.cpp
     Source/Envelope.cpp
