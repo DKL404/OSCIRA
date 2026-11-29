@@ -1,6 +1,6 @@
 # OSCIRA
 
-Oscira v0.7.0 is a Windows x64 VST3 synthesiser with two oscillators per voice and eight-note polyphony. Versions v0.1 through v0.6.1 were developed under the STRATUM name. The OSCIRA wordmark and original Phase Cut symbol debuted in v0.6.1.1. The product owner reported that all manual FL Studio acceptance tests for v0.7.0 passed. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for release and verification details.
+Oscira v0.7.1 is a Windows x64 VST3 synthesiser with two oscillators per voice and eight-note polyphony. Versions v0.1 through v0.6.1 were developed under the STRATUM name. The OSCIRA wordmark and original Phase Cut symbol debuted in v0.6.1.1. The product owner reported that all 44 manual FL Studio acceptance checks for v0.7.1 passed. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for release and verification details.
 
 ## Synthesis
 
@@ -51,7 +51,7 @@ Live Modulation displays LFO phase and representative-voice modulation, includin
 
 ## Automation and compatibility
 
-There are **81 automatable VST3 parameters**. The original 69 remain in their original order. Twelve appended parameters provide two waveform overrides, six shaping controls and four route destination overrides for PWM. Expanded waveform and destination choices preserve the original automation lanes. Returning an override to Legacy resumes the parked legacy value.
+The v0.7.0 baseline introduced **81 automatable VST3 parameters**. The original 69 remain in their original order. Twelve appended parameters provide two waveform overrides, six shaping controls and four route destination overrides for PWM. Expanded waveform and destination choices preserve the original automation lanes. Returning an override to Legacy resumes the parked legacy value.
 
 Both VST3 class IDs, manufacturer code `Strm`, plug-in code `St01`, bundle identifier `com.stratum.synth`, `STRATUM` state root and `stratumPatch` metadata key remain unchanged. Legacy states load with the added controls at their defaults.
 
@@ -70,14 +70,14 @@ Use a fresh build directory to preserve accepted bundles. If the tools are outsi
 
 ## Install in FL Studio
 
-1. Close FL Studio. Copy the complete `Oscira.vst3` directory from `build-v071/STRATUM_artefacts/Release/VST3/` to `C:/Program Files/Common Files/VST3/`. The accepted release is kept locally at `Backups/v0.7.0/Oscira.vst3`. Keep one installed bundle with these class IDs across scanned directories.
+1. Close FL Studio. Copy the complete `Oscira.vst3` directory from `build-v071/STRATUM_artefacts/Release/VST3/` to `C:/Program Files/Common Files/VST3/`. The accepted release is kept locally at `Backups/v0.7.1/Oscira.vst3`. Keep one installed bundle with these class IDs across scanned directories.
 2. Open **Options > Manage plugins**, enable **Verify plugins**, and scan. Add **Oscira** as an instrument and trigger notes from the Piano Roll.
 3. Before migrating a project, make a copy. Check playback, automation, macro and preset recall, then save under a new project name and reopen it. If the host cannot resolve the plug-in, record the FL Studio version, scanner result and bundle path.
 4. To roll back, close FL Studio, replace the installed bundle with the complete prior accepted bundle, rescan and open the pre-upgrade project copy. Do not change the saved rollback source. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for accepted versions and hashes.
 
-## v0.7.1 candidate on the feature branch
+## Unison, sub oscillator and noise
 
-v0.7.1 is a candidate awaiting product-owner review and manual FL Studio acceptance. v0.7.0 remains the accepted release. Build this branch in `build-v071`. Keep the accepted rollback bundle outside scan paths while testing the candidate.
+Build v0.7.1 in `build-v071`. Keep rollback bundles outside the host scan paths.
 
 - **Voice** retains the oscillator waveform and shaping controls, filter and envelopes. **Layers** adds separate unison banks for A and B, a centred sub oscillator and centred White or Pink noise. The layer diagrams show configured detune and pan positions.
 - Unison supports all seven waveforms. PWM width is shared within a MIDI voice and each layer uses its own pitch and band-limiting step. An odd layer count shares the centre oscillator with the primary. Even counts use symmetric pairs and can mix in a dry primary at intermediate blend. Detune is symmetric, equal-power panning is centre-normalised, and the bank is averaged. Decorrelated layers can sound quieter than a single oscillator.
@@ -99,7 +99,7 @@ v0.7.1 is a candidate awaiting product-owner review and manual FL Studio accepta
 | `noise.type` | White, Pink | White |
 | `noise.level` | 0 to 100% | 0% |
 
-The candidate exposes 98 host parameters. It keeps the 81 v0.7.0 records and appends the 17 above in groups for A, B, Sub and Noise. Unison count maps to normalised values `0, 1/3, 2/3, 1` for counts `1, 2, 3, 4`. Higher counts require a backwards-compatible parameter strategy. Older patches load with one layer per oscillator and the sub and noise muted. Continuous targets are available to macros, with phase controls taking effect on new notes and layers. Matrix destinations are unchanged.
+v0.7.1 exposes 98 host parameters. It keeps the 81 v0.7.0 records and appends the 17 above in groups for A, B, Sub and Noise. Unison count maps to normalised values `0, 1/3, 2/3, 1` for counts `1, 2, 3, 4`. Higher counts require a backwards-compatible parameter strategy. Older patches load with one layer per oscillator and the sub and noise muted. Continuous targets are available to macros, with phase controls taking effect on new notes and layers. Matrix destinations are unchanged.
 
 ## Source layout and roadmap
 
