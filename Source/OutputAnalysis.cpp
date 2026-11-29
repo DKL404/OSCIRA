@@ -34,6 +34,21 @@ float OutputAnalysis::decibels(float amplitude) noexcept
     return amplitude > 0 ? 20.0f * std::log10(amplitude) : -std::numeric_limits<float>::infinity();
 }
 
+void OutputAnalysis::clearPlots() noexcept
+{
+    scopeCount = 0;
+    spectrumReady = spectrumDirty = false;
+    spectrumElapsed = 0;
+}
+
+void OutputAnalysis::suspend()
+{
+    reset(0.0);
+    channels = overload = 0;
+    idleSeconds = 0;
+    gap = false;
+}
+
 void OutputAnalysis::drain(AnalysisCapture& capture, double elapsedSeconds, bool plots)
 {
     const auto elapsed = std::max(0.0, elapsedSeconds);
@@ -49,25 +64,34 @@ void OutputAnalysis::drain(AnalysisCapture& capture, double elapsedSeconds, bool
         if (meter.hold < 1.0e-6f) meter.hold = 0.0f;
     }
 
+    bool received = false;
     for (std::size_t read = 0; read < AnalysisCapture::capacity; read += batch.size())
     {
         const auto count = capture.read(batch.data(), batch.size());
         if (count == 0) break;
+        received = true;
         consume(batch.data(), count, plots);
+    }
+    idleSeconds = received ? 0.0 : idleSeconds + elapsed;
+    if (idleSeconds >= 0.25 && validPeak())
+    {
+        reset(rate);
+        gap = false;
     }
     const auto generation = capture.streamGeneration();
     if (stream != generation)
     {
         stream = generation;
-        overload = 0;
-        reset(0.0);
+        suspend();
     }
     const auto drops = capture.droppedFrames();
     if (drops != observedDrops)
     {
         observedDrops = drops;
         reset(rate);
+        gap = true;
     }
+    if (validRms()) gap = false;
     overload |= capture.takeOverloads();
     if (plots)
     {
@@ -75,11 +99,7 @@ void OutputAnalysis::drain(AnalysisCapture& capture, double elapsedSeconds, bool
         updateSpectrum();
     }
     else
-    {
-        scopeCount = 0;
-        spectrumReady = spectrumDirty = false;
-        spectrumElapsed = 0;
-    }
+        clearPlots();
 }
 
 void OutputAnalysis::consume(const AnalysisCapture::Frame* frames, std::size_t count, bool plots)
@@ -90,7 +110,9 @@ void OutputAnalysis::consume(const AnalysisCapture::Frame* frames, std::size_t c
         if (frame.stream != stream || frame.session != session || frame.channels != channels
             || frame.sequence != nextSequence || frame.sampleRate != rate)
         {
-            if (frame.stream != stream || frame.session != session) overload = 0;
+            const auto newSession = frame.stream != stream || frame.session != session;
+            if (newSession) overload = 0;
+            gap = !newSession && frame.channels == channels && frame.sampleRate == rate;
             stream = frame.stream;
             session = frame.session;
             channels = frame.channels;

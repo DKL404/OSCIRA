@@ -17,6 +17,9 @@ public:
     void drain(AnalysisCapture&, double elapsedSeconds, bool plots);
     void consume(const AnalysisCapture::Frame*, std::size_t count, bool plots);
     void updateSpectrum();
+    void clearPlots() noexcept;
+    void suspend();
+    bool invalidInterval() const noexcept { return gap; }
     bool validRms() const noexcept { return energyCount == rmsFrames; }
     bool validPeak() const noexcept { return peakReady; }
     bool validSpectrum() const noexcept { return spectrumReady; }
@@ -41,9 +44,9 @@ private:
     std::array<AnalysisCapture::Frame, 512> batch {};
     std::size_t historyWrite = 0, scopeCount = 0, energyWrite = 0, energyCount = 0, rmsFrames = 1;
     std::uint64_t nextSequence = 0, stream = 0, session = 0, observedDrops = 0;
-    double rate = 0.0, spectrumElapsed = 0.0;
+    double rate = 0.0, spectrumElapsed = 0.0, idleSeconds = 0.0;
     std::size_t scopeStart = 0;
-    bool peakReady = false, spectrumReady = false, spectrumDirty = false;
+    bool gap = false, peakReady = false, spectrumReady = false, spectrumDirty = false;
     void updateScope() noexcept;
 };
 }

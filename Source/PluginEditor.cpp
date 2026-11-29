@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "AnalysisPanel.h"
 #include "PluginProcessor.h"
 #include "DarkPrecision.h"
 #include "EffectsPanel.h"
@@ -328,10 +329,10 @@ public:
     std::function<void(juce::Graphics&)> draw;
 };
 
-enum class Page { synthesis, modulation, effects, browser, mapping };
+enum class Page { synthesis, modulation, effects, browser, mapping, live };
 }
 
-struct StratumEditor::Content final : private juce::Timer
+struct StratumEditor::Content final : private juce::MultiTimer
 {
     Content(StratumEditor& view, StratumProcessor& processor, juce::File directory)
         : owner(view), synth(processor), macros(processor.patch, processor.parameters), synthesis(processor.parameters),
@@ -345,8 +346,9 @@ struct StratumEditor::Content final : private juce::Timer
         owner.addAndMakeVisible(canvas);
         canvas.addAndMakeVisible(pages);
         canvas.addAndMakeVisible(macros);
-        for (auto* button : std::array<juce::TextButton*, 10>{
-                 &previous, &next, &browserButton, &favorite, &save, &saveAs, &synthTab, &modTab, &fxTab, &preset })
+        canvas.addAndMakeVisible(compactMeter);
+        for (auto* button : std::array<juce::TextButton*, 11>{
+                 &previous, &next, &browserButton, &favorite, &save, &saveAs, &synthTab, &modTab, &fxTab, &liveTab, &preset })
         {
             buttonStyle(*button);
             canvas.addAndMakeVisible(*button);
@@ -372,6 +374,7 @@ struct StratumEditor::Content final : private juce::Timer
         synthTab.onClick = [this] { show(Page::synthesis); };
         modTab.onClick = [this] { show(Page::modulation); };
         fxTab.onClick = [this] { show(Page::effects); };
+        liveTab.onClick = [this] { show(Page::live); };
         category.setJustificationType(juce::Justification::centredRight);
         category.setFont(font(12.0f, true));
         category.setColour(juce::Label::textColourId, steel);
@@ -379,24 +382,28 @@ struct StratumEditor::Content final : private juce::Timer
         owner.sendLookAndFeelChange();
         show(Page::synthesis);
         refresh();
-        startTimerHz(5);
+        startTimer(patchTimer, 200);
     }
 
     ~Content() override
     {
-        stopTimer();
+        stopTimer(patchTimer);
+        stopTimer(monitorTimer);
+        if (monitoring) synth.analysisCapture().setActive(false);
         if (activePage != nullptr) pages.removeChildComponent(activePage);
         owner.setLookAndFeel(nullptr);
     }
 
     void show(Page nextPage)
     {
+        if ((page == Page::live) != (nextPage == Page::live)) analysis.clearPlots();
         page = nextPage;
         juce::Component* item = &synthesis;
         if (page == Page::modulation) item = &modulation;
         if (page == Page::effects) item = &effects;
         if (page == Page::browser) item = &browser;
         if (page == Page::mapping) item = &mapping;
+        if (page == Page::live) item = &live;
         if (activePage != item)
         {
             if (activePage != nullptr) pages.removeChildComponent(activePage);
@@ -408,6 +415,7 @@ struct StratumEditor::Content final : private juce::Timer
         synthTab.setToggleState(page == Page::synthesis, juce::dontSendNotification);
         modTab.setToggleState(page == Page::modulation, juce::dontSendNotification);
         fxTab.setToggleState(page == Page::effects, juce::dontSendNotification);
+        liveTab.setToggleState(page == Page::live, juce::dontSendNotification);
         browserButton.setToggleState(page == Page::browser, juce::dontSendNotification);
         layout();
     }
@@ -433,6 +441,8 @@ struct StratumEditor::Content final : private juce::Timer
         synthTab.setBounds(24, 63, 115, 33);
         modTab.setBounds(145, 63, 115, 33);
         fxTab.setBounds(266, 63, 92, 33);
+        liveTab.setBounds(364, 63, 80, 33);
+        compactMeter.setBounds(600, 63, 236, 33);
         category.setBounds(width - 246, 63, 222, 33);
 
         macros.setBounds(24, 109, width - 48, 129);
@@ -468,8 +478,35 @@ struct StratumEditor::Content final : private juce::Timer
         g.drawHorizontalLine(98, 24, static_cast<float>(canvas.getWidth() - 24));
     }
 
+    void updateVisibility()
+    {
+        const auto showing = owner.isShowing();
+        if (showing == monitoring) return;
+        monitoring = showing;
+        synth.analysisCapture().setActive(monitoring);
+        analysis.suspend();
+        if (monitoring)
+        {
+            lastTick = juce::Time::getMillisecondCounterHiRes();
+            startTimer(monitorTimer, 33);
+        }
+        else
+            stopTimer(monitorTimer);
+    }
+
 private:
-    void timerCallback() override { refresh(); }
+    enum { patchTimer = 1, monitorTimer };
+    void timerCallback(int timer) override
+    {
+        updateVisibility();
+        if (timer == patchTimer) { refresh(); return; }
+        if (!monitoring) return;
+        const auto now = juce::Time::getMillisecondCounterHiRes();
+        analysis.drain(synth.analysisCapture(), (now - lastTick) / 1000.0, page == Page::live);
+        lastTick = now;
+        compactMeter.repaint();
+        if (page == Page::live) live.repaint();
+    }
     void refresh()
     {
         const auto state = synth.patch.get();
@@ -497,13 +534,18 @@ private:
     EffectsPanel effects;
     PresetBrowser browser;
     MacroPanel mapping;
+    oscira::OutputAnalysis analysis;
+    oscira::CompactOutputMeter compactMeter { analysis };
+    oscira::AnalysisPanel live { analysis };
+    double lastTick = 0;
+    bool monitoring = false;
     DesignCanvas canvas;
     juce::Component pages;
     juce::Component* activePage = nullptr;
     juce::TooltipWindow tooltips { &owner, 550 };
     juce::TextButton previous { "<" }, next { ">" }, browserButton { "Browser" }, favorite,
         save { "Save" }, saveAs { "Save As" }, synthTab { "Synthesis" }, modTab { "Modulation" },
-        fxTab { "Effects" }, preset;
+        fxTab { "Effects" }, liveTab { "Live" }, preset;
     juce::Label category;
     Page page = Page::synthesis;
 };
@@ -517,8 +559,11 @@ StratumEditor::StratumEditor(StratumProcessor& p, juce::File directory)
     setResizeLimits(840, 555, 1568, 1036);
     getConstrainer()->setFixedAspectRatio(1120.0 / 740.0);
     setSize(1120, 740);
+    content->updateVisibility();
 }
 
 StratumEditor::~StratumEditor() = default;
 void StratumEditor::paint(juce::Graphics& g) { g.fillAll(dark::theme::obsidian); }
 void StratumEditor::resized() { if (content) content->fit(); }
+void StratumEditor::visibilityChanged() { if (content) content->updateVisibility(); }
+void StratumEditor::parentHierarchyChanged() { if (content) content->updateVisibility(); }

@@ -18,6 +18,9 @@ void testProductionEditor();
 int renderProductionEditor(const juce::File&);
 int renderAnalysisPrototypes(const juce::File&);
 void testOutputAnalysis();
+void testProductionLive();
+int renderProductionLive(const juce::File&);
+int profileProductionLive();
 int verifyStratumPresets(const juce::File&);
 
 namespace
@@ -454,6 +457,10 @@ int main(int argc, char* argv[])
             return renderProductionEditor(juce::File(argv[2]));
         if (argc == 3 && juce::String(argv[1]) == "--verify-stratum-presets")
             return verifyStratumPresets(juce::File(argv[2]));
+        if (argc == 2 && juce::String(argv[1]) == "--profile-production-live")
+            return profileProductionLive();
+        if (argc == 3 && juce::String(argv[1]) == "--render-production-live")
+            return renderProductionLive(juce::File(argv[2]));
         if (argc == 3 && juce::String(argv[1]) == "--render-live-prototypes")
             return renderAnalysisPrototypes(juce::File(argv[2]));
         require(argc == 2 || argc == 3, "Expected the VST3 binary path and optional STRATUM v0.6.1 baseline");
@@ -466,6 +473,7 @@ int main(int argc, char* argv[])
         testEffectsEngine();
         testProductionEditor();
         testOutputAnalysis();
+        testProductionLive();
         std::vector<float> currentAudio, currentWet;
         const auto legacyIds = testVst3(argv[1], false, currentAudio, currentWet);
         std::cout << "PASS: compiled VST3 MIDI input bus and 69 controls with correct automation flags and steps\n";

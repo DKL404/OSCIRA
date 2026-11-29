@@ -76,8 +76,8 @@ void measurements()
     }
     check(meter.validRms() && meter.validPeak() && meter.meters[0].peak == 0.5f
           && meter.meters[0].rms == 0.5f && meter.meters[1].rms == 0.25f, "Incorrect stereo peak or RMS");
-    meter.drain(*capture, 0.5, false);
-    check(meter.meters[0].hold == 0.5f && meter.meters[0].peak < 0.13f, "Peak hold and fall were not independent");
+    meter.drain(*capture, 0.1, false);
+    check(meter.meters[0].hold == 0.5f && meter.meters[0].peak < 0.39f, "Peak hold and fall were not independent");
     std::cout << "Constant 0.5/0.25 stereo meter RMS: "
               << OutputAnalysis::decibels(meter.meters[0].rms) << " / "
               << OutputAnalysis::decibels(meter.meters[1].rms) << " dBFS\n";
