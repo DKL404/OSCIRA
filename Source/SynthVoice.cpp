@@ -9,6 +9,7 @@ bool SynthVoice::canPlaySound(juce::SynthesiserSound* sound)
 
 void SynthVoice::startNote(int midiNote, float velocity, juce::SynthesiserSound*, int)
 {
+    generation = ++triggerCounter;
     const auto noteHz = juce::MidiMessage::getMidiNoteInHertz(midiNote);
     for (size_t i = 0; i < oscillators.size(); ++i)
         oscillators[i].start(getSampleRate(), noteHz, settings.oscillators[i]);
@@ -110,6 +111,15 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& output, int startSamp
 
         for (int channel = 0; channel < output.getNumChannels(); ++channel)
             output.addSample(channel, sample, value);
+
+        if (modulationBlock.observe(sample))
+        {
+            reading = {generation, modulationBlock.observedSample(), modulationBlock.observedStream(), getCurrentlyPlayingNote(), slot,
+                       {}, {pitchRatios[0].getCurrentValue(), pitchRatios[1].getCurrentValue()},
+                       gainModulation.getCurrentValue(), velocityGain, amplitude.read(), modulation.read(), filter.read()};
+            for (size_t i = 0; i < oscillators.size(); ++i)
+                reading.pitchHz[i] = oscillators[i].baseIncrement() * reading.matrixPitchRatio[i] * getSampleRate();
+        }
 
         if (amplitude.isIdle())
         {

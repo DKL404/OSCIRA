@@ -45,7 +45,7 @@ void ModulationEngine::prepare(double sampleRate) noexcept
         }
 }
 
-void ModulationEngine::beginBlock(const ModulationSettings& settings, double hostBpm) noexcept
+void ModulationEngine::beginBlock(const ModulationSettings& settings, double hostBpm, bool observe) noexcept
 {
     if (std::isfinite(hostBpm) && hostBpm > 0.0 && hostBpm <= 1000.0)
         bpm = hostBpm;
@@ -54,6 +54,7 @@ void ModulationEngine::beginBlock(const ModulationSettings& settings, double hos
         lfos[i].update(settings.lfos[i], bpm);
 
     std::array<ModulationFrame::Targets, sourceCount> targets {};
+    if (observe) observedRoutes = settings.routes;
     for (const auto& route : settings.routes)
         if (route.source != ModSource::off && route.destination != ModDestination::off)
             targets[static_cast<size_t>(route.source) - 1][static_cast<size_t>(route.destination) - 1] += route.amount;
@@ -71,7 +72,7 @@ void ModulationEngine::beginBlock(const ModulationSettings& settings, double hos
     initialised = true;
 }
 
-ModulationFrame ModulationEngine::tick() noexcept
+ModulationFrame ModulationEngine::tick(oscira::ModulationReading* reading) noexcept
 {
     std::array<ModulationFrame::Targets, sourceCount> values {};
     std::array<bool, sourceCount> active {};
@@ -83,8 +84,34 @@ ModulationFrame ModulationEngine::tick() noexcept
             active[source] = active[source] || weight != 0.0f;
         }
 
-    const auto a = lfos[0].tick(active[0]);
-    const auto b = lfos[1].tick(active[1]);
+    const auto a = lfos[0].tick(active[0], reading == nullptr ? nullptr : &reading->lfos[0]);
+    const auto b = lfos[1].tick(active[1], reading == nullptr ? nullptr : &reading->lfos[1]);
+    if (reading != nullptr)
+    {
+        reading->bpm = bpm;
+        const auto& routes = observedRoutes;
+        for (size_t i = 0; i < routes.size(); ++i)
+        {
+            const auto& route = routes[i];
+            auto& row = reading->routes[i];
+            row.source = static_cast<int>(route.source);
+            row.destination = static_cast<int>(route.destination);
+            if (row.source == 0 || row.destination == 0 || route.amount == 0) continue;
+            row.active = true;
+            const auto source = static_cast<size_t>(row.source - 1);
+            const auto destination = static_cast<size_t>(row.destination - 1);
+            row.shared = weights[source][destination].isSmoothing();
+            for (size_t j = 0; j < routes.size(); ++j)
+                if (i != j && routes[j].source == route.source && routes[j].destination == route.destination
+                    && routes[j].amount != 0)
+                {
+                    row.shared = true;
+                    row.follower = row.follower || j < i;
+                }
+            row.voiceRequired = source >= 2;
+            row.contribution = values[source][destination] * (source == 0 ? a : source == 1 ? b : 1.0f);
+        }
+    }
     ModulationFrame frame;
     frame.active = std::any_of(active.begin(), active.end(), [](bool routed) { return routed; });
     for (size_t i = 0; i < frame.shared.size(); ++i)
@@ -105,7 +132,13 @@ void ModulationEngine::render(ModulationBlock& block, int start, int count) noex
 
     for (int sample = (Lfo::interval - phase) % Lfo::interval; sample < count; sample += Lfo::interval)
     {
-        currentFrame = tick();
+        auto* reading = block.pending != nullptr && block.lastSample - sample < Lfo::interval ? block.pending : nullptr;
+        if (reading != nullptr)
+        {
+            block.sampleToObserve = sample;
+            reading->sample += static_cast<std::uint64_t>(sample);
+        }
+        currentFrame = tick(reading);
         block.frames[index++] = currentFrame;
     }
 

@@ -98,7 +98,7 @@ void Lfo::update(const LfoSettings& settings, double bpm) noexcept
     previousBpm = bpm;
 }
 
-float Lfo::tick(bool audible) noexcept
+float Lfo::tick(bool audible, oscira::LfoReading* reading) noexcept
 {
     const auto hz = rate.getNextValue();
     const auto previousOffset = offset.getCurrentValue();
@@ -107,12 +107,24 @@ float Lfo::tick(bool audible) noexcept
     const auto width = juce::jlimit(0.0, 0.22, (hz + std::abs(offset.getCurrentValue() - previousOffset) * controlRate) * 0.003);
     phase = wrap(phase + hz / controlRate);
 
+    if (reading != nullptr)
+    {
+        reading->phase = shiftedPhase;
+        reading->hz = hz;
+        reading->edge = width;
+        reading->depth = gain;
+        reading->routed = audible;
+        reading->synced = synced;
+    }
     float value = 0.0f;
     for (size_t i = 0; i < mix.size(); ++i)
     {
         const auto weight = mix[i].getNextValue();
+        if (reading != nullptr) reading->blend[i] = weight;
         if (audible && gain != 0.0f && weight > 0.0f)
             value += weight * shape(static_cast<LfoWaveform>(i), shiftedPhase, width);
     }
-    return value * gain;
+    const auto output = value * gain;
+    if (reading != nullptr) reading->output = output;
+    return output;
 }

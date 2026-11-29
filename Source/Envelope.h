@@ -1,4 +1,6 @@
-﻿#pragma once
+#pragma once
+
+#include "ModulationTelemetry.h"
 
 struct EnvelopeSettings
 {
@@ -18,8 +20,10 @@ public:
     float nextSample() noexcept;
     bool isIdle() const noexcept { return stage == Stage::idle; }
 
+    oscira::EnvelopeReading read() const noexcept { return {stage, value, rampStart, target, remaining, duration}; }
+
 private:
-    enum class Stage { idle, attack, decay, sustain, release };
+    using Stage = oscira::EnvelopeReading::Stage;
     int samplesFor(float milliseconds) const noexcept;
     void ramp(Stage, float target, int samples) noexcept;
 
@@ -29,5 +33,6 @@ private:
     float value = 0.0f;
     float target = 0.0f;
     float increment = 0.0f;
-    int remaining = 0;
+    float rampStart = 0;
+    int remaining = 0, duration = 0;
 };

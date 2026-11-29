@@ -33,6 +33,7 @@ public:
 
     double getPreviewSampleRate() const noexcept { return previewSampleRate.load(std::memory_order_relaxed); }
     oscira::AnalysisCapture& analysisCapture() noexcept { return *capture; }
+    oscira::ModulationTelemetry& modulationTelemetry() noexcept { return telemetry; }
     Parameters parameters;
     PatchState patch { parameters };
 
@@ -40,7 +41,9 @@ private:
     std::atomic<double> previewSampleRate { 0.0 };
     Parameters::Snapshot settings {};
     std::array<SynthVoice*, 8> voices {};
+    std::uint64_t voiceTriggers = 0;
     ModulatedSynthesiser synthesiser;
+    oscira::ModulationTelemetry telemetry;
     EffectsRack effects;
     std::unique_ptr<oscira::AnalysisCapture> capture = std::make_unique<oscira::AnalysisCapture>();
 };

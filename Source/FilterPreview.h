@@ -1,6 +1,7 @@
 #pragma once
 
 #include "VoiceFilter.h"
+#include <complex>
 
 // Steady-state response of the bilinear state-variable filter for the base controls.
 inline double filterPreviewGain(double hz, double sampleRate, const FilterSettings& settings) noexcept
@@ -20,4 +21,14 @@ inline double filterPreviewGain(double hz, double sampleRate, const FilterSettin
     if (settings.mode == FilterMode::lowPass) return 1.0 / denominator;
     if (settings.mode == FilterMode::highPass) return square / denominator;
     return band / denominator;
+}
+
+inline double effectiveFilterPreviewGain(double hz, double rate, const oscira::FilterReading& reading) noexcept
+{
+    if (reading.bypassed || reading.coefficient <= 0.0f || rate <= 0.0) return 1.0;
+    const auto t = std::tan(juce::MathConstants<double>::pi * hz / rate) / reading.coefficient;
+    const auto band = static_cast<double>(reading.damping) * t;
+    const std::complex<double> denominator(1.0 - t * t, band);
+    const std::complex<double> filtered(reading.mix[1] - reading.mix[2] * t * t, reading.mix[3] * band);
+    return std::abs(static_cast<double>(reading.mix[0]) + filtered / denominator);
 }

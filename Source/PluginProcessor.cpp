@@ -7,10 +7,10 @@ StratumProcessor::StratumProcessor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       parameters(*this)
 {
-    for (auto& voice : voices)
+    for (size_t i = 0; i < voices.size(); ++i)
     {
-        voice = new SynthVoice(settings, synthesiser.block);
-        synthesiser.addVoice(voice);
+        voices[i] = new SynthVoice(settings, synthesiser.block, voiceTriggers, static_cast<int>(i));
+        synthesiser.addVoice(voices[i]);
     }
 
     synthesiser.addSound(new SynthSound());
@@ -24,6 +24,7 @@ void StratumProcessor::prepareToPlay(double sampleRate, int)
 {
     previewSampleRate.store(sampleRate, std::memory_order_relaxed);
     capture->resetStream(sampleRate);
+    telemetry.reset(sampleRate);
     effects.prepare(sampleRate);
     synthesiser.engine.prepare(sampleRate);
     synthesiser.setCurrentPlaybackSampleRate(sampleRate);
@@ -35,6 +36,7 @@ void StratumProcessor::releaseResources()
     synthesiser.allNotesOff(0, false);
     effects.reset();
     capture->resetStream(0.0);
+    telemetry.reset(0.0);
 }
 
 double StratumProcessor::getTailLengthSeconds() const
@@ -60,11 +62,28 @@ void StratumProcessor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiB
     if (auto* hostPlayHead = getPlayHead())
         if (const auto position = hostPlayHead->getPosition())
             bpm = position->getBpm().orFallback(0.0);
-    synthesiser.engine.beginBlock(settings.matrix, bpm);
+    auto* reading = telemetry.begin(audio.getNumSamples());
+    synthesiser.engine.beginBlock(settings.matrix, bpm, reading != nullptr);
     for (auto* voice : voices)
         voice->updateSettings(previous);
 
+    synthesiser.block.arm(reading, audio.getNumSamples());
     synthesiser.renderNextBlock(audio, midi, 0, audio.getNumSamples());
+    if (reading != nullptr && synthesiser.block.observed())
+    {
+        for (const auto* voice : voices)
+        {
+            const auto& last = voice->telemetry();
+            if (last.sample == reading->sample && last.stream == reading->stream && last.note >= 0
+                && last.amp.stage != oscira::EnvelopeReading::Stage::idle && last.trigger > reading->voice.trigger)
+                reading->voice = last;
+        }
+        for (auto& route : reading->routes)
+            if (route.voiceRequired)
+                route.contribution *= route.source == static_cast<int>(ModSource::amplitudeEnvelope)
+                    ? reading->voice.amp.value : reading->voice.filterEnvelope.value;
+        telemetry.publish();
+    }
     effects.process(audio, settings.effects, synthesiser.engine.tempo());
     // Leave the original eight-voice sine engine's peak range linear.
     for (int channel = 0; channel < audio.getNumChannels(); ++channel)

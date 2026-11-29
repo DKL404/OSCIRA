@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModulationTelemetry.h"
 #include <array>
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -19,6 +20,13 @@ public:
     void start(double sampleRate, const FilterSettings&) noexcept;
     void update(const FilterSettings&) noexcept;
     float process(float input, float envelope, float matrixOctaves = 0.0f) noexcept;
+
+    oscira::FilterReading read() const noexcept
+    {
+        if (wasBypassed) return {};
+        return {coefficientRamp.getCurrentValue(), damping.getCurrentValue(),
+                {mix[0].getCurrentValue(), mix[1].getCurrentValue(), mix[2].getCurrentValue(), mix[3].getCurrentValue()}, false};
+    }
 
 private:
     float coefficient(float cutoffOctaves) const noexcept;

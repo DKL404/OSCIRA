@@ -1,4 +1,4 @@
-﻿#include "Envelope.h"
+#include "Envelope.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,6 +13,8 @@ void Envelope::ramp(Stage nextStage, float nextTarget, int samples) noexcept
     stage = nextStage;
     target = nextTarget;
     remaining = samples;
+    rampStart = value;
+    duration = samples;
     increment = (target - value) / static_cast<float>(samples);
 }
 
@@ -61,7 +63,8 @@ void Envelope::reset() noexcept
 {
     stage = Stage::idle;
     value = 0.0f;
-    remaining = 0;
+    remaining = duration = 0;
+    rampStart = 0;
 }
 
 float Envelope::nextSample() noexcept

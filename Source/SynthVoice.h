@@ -12,8 +12,8 @@ public:
 class SynthVoice final : public juce::SynthesiserVoice
 {
 public:
-    SynthVoice(const Parameters::Snapshot& snapshot, const ModulationBlock& block)
-        : settings(snapshot), modulationBlock(block) {}
+    SynthVoice(const Parameters::Snapshot& snapshot, const ModulationBlock& block, std::uint64_t& triggers, int index)
+        : settings(snapshot), modulationBlock(block), triggerCounter(triggers), slot(index) {}
 
     bool canPlaySound(juce::SynthesiserSound*) override;
     void startNote(int midiNote, float velocity, juce::SynthesiserSound*, int) override;
@@ -22,12 +22,17 @@ public:
     void controllerMoved(int, int) override {}
     void renderNextBlock(juce::AudioBuffer<float>&, int startSample, int numSamples) override;
     void updateSettings(const Parameters::Snapshot& previous) noexcept;
+    const oscira::VoiceReading& telemetry() const noexcept { return reading; }
 
 private:
     void updateModulation(const ModulationValues&) noexcept;
 
     const Parameters::Snapshot& settings;
     const ModulationBlock& modulationBlock;
+    std::uint64_t& triggerCounter;
+    const int slot;
+    std::uint64_t generation = 0;
+    oscira::VoiceReading reading;
     std::array<juce::LinearSmoothedValue<double>, 2> pitchRatios;
     juce::LinearSmoothedValue<float> cutoffModulation, gainModulation;
     ModulationValues lastModulation;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModulationTelemetry.h"
 #include <array>
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -25,7 +26,7 @@ public:
 
     void prepare(double sampleRate) noexcept;
     void update(const LfoSettings&, double bpm) noexcept;
-    float tick(bool audible) noexcept;
+    float tick(bool audible, oscira::LfoReading* reading = nullptr) noexcept;
 
 private:
     double controlRate = 6000.0;

@@ -22,6 +22,7 @@ public:
     void start(double sampleRate, double noteHz, const OscillatorSettings&) noexcept;
     void update(const OscillatorSettings&) noexcept;
     float nextSample(double pitchMultiplier = 1.0) noexcept;
+    double baseIncrement() const noexcept { return increment.getCurrentValue(); }
 
 private:
     float render(Waveform waveform, double step) const noexcept;

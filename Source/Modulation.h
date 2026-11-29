@@ -46,9 +46,21 @@ public:
     static constexpr int capacity = 256;
     const ModulationFrame& at(int sample) const noexcept;
     bool isTick(int sample) const noexcept;
+    void arm(oscira::ModulationReading* reading, int count) noexcept
+    {
+        pending = reading;
+        lastSample = count - 1;
+        sampleToObserve = -1;
+    }
+    bool observe(int sample) const noexcept { return sample == sampleToObserve; }
+    std::uint64_t observedSample() const noexcept { return pending->sample; }
+    std::uint64_t observedStream() const noexcept { return pending->stream; }
+    bool observed() const noexcept { return sampleToObserve >= 0; }
 
 private:
     friend class ModulationEngine;
+    oscira::ModulationReading* pending = nullptr;
+    int lastSample = -1, sampleToObserve = -1;
     int start = 0;
     int phase = 0;
     std::array<ModulationFrame, capacity / Lfo::interval + 1> frames {};
@@ -58,12 +70,13 @@ class ModulationEngine
 {
 public:
     void prepare(double sampleRate) noexcept;
-    void beginBlock(const ModulationSettings&, double hostBpm) noexcept;
+    void beginBlock(const ModulationSettings&, double hostBpm, bool observe = false) noexcept;
     void render(ModulationBlock&, int start, int count) noexcept;
     double tempo() const noexcept { return bpm; }
 
 private:
-    ModulationFrame tick() noexcept;
+    ModulationFrame tick(oscira::ModulationReading*) noexcept;
+    std::array<ModRoute, ModulationSettings::routeCount> observedRoutes {};
     static constexpr auto sourceCount = static_cast<size_t>(ModSource::count) - 1;
     std::array<Lfo, ModulationSettings::lfoCount> lfos;
     std::array<std::array<juce::LinearSmoothedValue<float>, ModulationFrame::destinationCount>, sourceCount> weights;
