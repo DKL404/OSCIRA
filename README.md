@@ -103,6 +103,8 @@ v0.7.1 exposes 98 host parameters. It keeps the 81 v0.7.0 records and appends th
 
 ## Source layout and roadmap
 
+v0.7.2 closed as experimental research. Phase Modulation, Ring Modulation, True FM and Hard Sync remain deferred. v0.7.1 remains the accepted production version. The [private research archive](https://github.com/DKL404/OSCIRA/tree/ce6d9c64cdeb89c58cef5f3f417de99c6d801ed5/Research/v072-advanced-synthesis) preserves the fixtures and measurements. v0.8.0 Advanced Distortion is in design review.
+
 - `Source/PluginProcessor.*` and `Source/Parameters.*` handle the host and automation. `Source/SynthVoice.*`, `Source/Oscillator.*`, `Source/VoiceFilter.*`, `Source/Envelope.*`, `Source/Lfo.*`, `Source/Modulation.*` and `Source/Effects*` contain synthesis and effects logic.
 - The editor, analysis, telemetry and preset code live in `Source/`. Portable state and local preset I/O are in `Source/PatchState.*`. Automated regressions are in `Tests/`, and the Phase Cut vectors are in `Assets/Brand/`.
 

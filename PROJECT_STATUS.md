@@ -2,6 +2,14 @@
 
 Versions v0.1 through v0.6.1 were developed under the STRATUM name.
 
+## v0.7.2 — Experimental synthesis research closed
+
+- The owner approved deferral of Ring Modulation, Phase Modulation, True FM and Hard Sync. The pitch-dependent dry fallback remains unapproved. v0.7.1 remains the accepted product. The local research branch is tracked by the private archive branch, with no v0.7.2 product tag. [Reproducible archive](https://github.com/DKL404/OSCIRA/tree/ce6d9c64cdeb89c58cef5f3f417de99c6d801ed5/Research/v072-advanced-synthesis).
+- Base-rate PM failed at -29.18 dBc on the high sine fixture. The fixed 2x prototype measured -120.47 dBc against the filter-matched reference and -38.94 dBc against the flat reference, with -0.012 dB intended power change. It failed 352 of 1,176 rows across 44 pairs. The 196 modelled changing-control cases passed. The causal filter adds 32 base samples. Its isolated managed critical kernel measured 154.1 microseconds p95, 205.6 microseconds p99 and 2,296 misses per 100,000 callbacks. The latency and alignment conflict remains open.
+- The strict native Ring bandwidth gate passed 12 controls and failed 8 high-tuning cases. The earlier 392 in-budget modelled rows passed. Direct sideband synthesis preserved both disputed high-tuning sine differences and all 24 sine/sine rows passed. Across 144 representative rows, 72 passed. Worst static and changing-control residuals were -9.92 and -10.60 dBc. Worst reported intended projection was -0.94 dB. Omitted intended harmonics contribute to those residuals. The isolated sine fold-bin measurement separately demonstrated alias rejection.
+- The sideband bound was 2,560 harmonic pairs per sample and about 6 KiB of partial storage per instance, excluding additional state. The isolated native kernel measured 575.7 microseconds p95 at 192 kHz/32 samples and missed 4,096/4,096 callbacks. The critical run stopped at that count because overload was established. Three serial instances at 44.1 kHz/256 samples measured 13.631 ms p95 and missed 128/128 groups. These were isolated kernel measurements. Other Ring architectures remain open research.
+- v0.8.0 Advanced Distortion is a design proposal from accepted v0.7.1. The existing extreme-buffer, profiling and feasibility heap investigations remain open. Major optimisation remains planned for v0.9.1.
+
 ## v0.7.1 — Accepted and released
 
 - The product owner reported on 29 November 2026 that all 44 manual FL Studio checks passed. Installation and compatibility 5/5, unison 10/10, sub oscillator and noise 8/8, stereo and monitoring 7/7, interface and automation 7/7, performance and stability 7/7.

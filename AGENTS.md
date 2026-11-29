@@ -7,3 +7,4 @@
 - Keep JUCE pinned to a full upstream commit and record the release in README.md.
 - Use a fresh build directory for each milestone. Preserve accepted Oscira bundles in Backups/ and historical STRATUM bundles in C:/Development/STRATUM. Build STRATUM_VST3, run STRATUM_EngineTests via CTest, and record results in PROJECT_STATUS.md. The CMake target names remain internal.
 - Save first-party Markdown as UTF-8 without BOM. When scripting edits in PowerShell, specify UTF-8 explicitly for both reading and writing. Preserve third-party notices verbatim.
+- Base approved v0.8.0 work on v0.7.1. Keep the closed v0.7.2 synthesis fixtures on the archive branch outside the production build. Phase Modulation, Ring Modulation, True FM and Hard Sync remain deferred.
