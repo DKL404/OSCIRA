@@ -1,0 +1,105 @@
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+
+#include <cmath>
+
+StratumProcessor::StratumProcessor()
+    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      parameters(*this)
+{
+    for (auto& voice : voices)
+    {
+        voice = new SynthVoice(settings, synthesiser.block);
+        synthesiser.addVoice(voice);
+    }
+
+    synthesiser.addSound(new SynthSound());
+    synthesiser.setMinimumRenderingSubdivisionSize(1);
+    auto initial = patch.get();
+    initial.baseline = patch.fingerprint(initial);
+    patch.set(std::move(initial));
+}
+
+void StratumProcessor::prepareToPlay(double sampleRate, int)
+{
+    previewSampleRate.store(sampleRate, std::memory_order_relaxed);
+    effects.prepare(sampleRate);
+    synthesiser.engine.prepare(sampleRate);
+    synthesiser.setCurrentPlaybackSampleRate(sampleRate);
+    synthesiser.allNotesOff(0, false);
+}
+
+void StratumProcessor::releaseResources()
+{
+    synthesiser.allNotesOff(0, false);
+    effects.reset();
+}
+
+double StratumProcessor::getTailLengthSeconds() const
+{
+    // For a synced delay, a very low tempo yields the maximum supported delay time.
+    const auto configured = EffectsRack::tailEstimate(parameters.readEffects(), 1.0);
+    return Parameters::maximumReleaseMs / 1000.0 + juce::jmax(configured, effects.tailSeconds());
+}
+
+bool StratumProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
+{
+    const auto output = layouts.getMainOutputChannelSet();
+    return output == juce::AudioChannelSet::mono() || output == juce::AudioChannelSet::stereo();
+}
+
+void StratumProcessor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    audio.clear();
+    const auto previous = settings;
+    settings = parameters.read();
+    double bpm = 0.0;
+    if (auto* hostPlayHead = getPlayHead())
+        if (const auto position = hostPlayHead->getPosition())
+            bpm = position->getBpm().orFallback(0.0);
+    synthesiser.engine.beginBlock(settings.matrix, bpm);
+    for (auto* voice : voices)
+        voice->updateSettings(previous);
+
+    synthesiser.renderNextBlock(audio, midi, 0, audio.getNumSamples());
+    effects.process(audio, settings.effects, synthesiser.engine.tempo());
+    // Leave the original eight-voice sine engine's peak range linear.
+    for (int channel = 0; channel < audio.getNumChannels(); ++channel)
+    {
+        auto* samples = audio.getWritePointer(channel);
+        for (int i = 0; i < audio.getNumSamples(); ++i)
+        {
+            const auto excess = std::abs(samples[i]) - 0.8f;
+            if (excess > 0.0f)
+                samples[i] = std::copysign(0.8f + 0.2f * excess / (0.2f + excess), samples[i]);
+        }
+    }
+
+    midi.clear();
+}
+
+juce::AudioProcessorEditor* StratumProcessor::createEditor()
+{
+    return new StratumEditor(*this);
+}
+
+void StratumProcessor::getStateInformation(juce::MemoryBlock& data)
+{
+    if (const auto xml = patch.capture().createXml())
+        copyXmlToBinary(*xml, data);
+}
+
+void StratumProcessor::setStateInformation(const void* data, int size)
+{
+    if (data == nullptr || size <= 0)
+        return;
+
+    if (const auto xml = getXmlFromBinary(data, size))
+        patch.restore(juce::ValueTree::fromXml(*xml));
+}
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new StratumProcessor();
+}

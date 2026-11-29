@@ -1,0 +1,398 @@
+#include "SynthesisPanel.h"
+#include "FilterPreview.h"
+#include "DarkPrecision.h"
+
+namespace
+{
+using namespace dark;
+class KnobBank final : public juce::Component
+{
+public:
+    KnobBank(Parameters& parameters, std::initializer_list<std::pair<const char*, const char*>> specs, int readoutWidth)
+    {
+        for (const auto& [name, id] : specs)
+        {
+            auto& slider = *knobs.emplace_back(std::make_unique<PrecisionSlider>());
+            auto* parameter = parameters.state.getParameter(id);
+            jassert(parameter != nullptr);
+            names.add(name);
+            slider.setName(id);
+            slider.setTitle(parameter->getName(128));
+            slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+            slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, readoutWidth, 21);
+            slider.setWantsKeyboardFocus(true);
+            addAndMakeVisible(slider);
+            attachments.emplace_back(std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
+                parameters.state, id, slider));
+            slider.setDoubleClickReturnValue(true, parameter->convertFrom0to1(parameter->getDefaultValue()));
+            auto units = parameter->getLabel();
+            const juce::String caption(name);
+            if (caption == "Octave") units = "oct";
+            if (caption == "Semitone") units = "st";
+            if (units == "cents") units = "ct";
+            const auto precision = units == "Q" ? 3 : units == "oct" ? (caption == "Octave" ? 0 : 2)
+                                : units == "Hz" || units == "ms" || units == "%" ? 1 : 0;
+            slider.textFromValueFunction = [units, precision](double value)
+            {
+                auto text = juce::String(value, precision);
+                if (text.containsChar('.'))
+                    text = text.trimCharactersAtEnd("0").trimCharactersAtEnd(".");
+                return text + (units.isEmpty() ? juce::String() : units == "%" ? units : " " + units);
+            };
+            slider.updateText();
+        }
+    }
+
+    juce::Slider& operator[](size_t index) { return *knobs[index]; }
+
+    void resized() override
+    {
+        for (size_t i = 0; i < knobs.size(); ++i)
+            knobs[i]->setBounds(column(i).withTrimmedTop(15).reduced(2, 0));
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        for (size_t i = 0; i < knobs.size(); ++i)
+            print(g, names[static_cast<int>(i)], column(i).withHeight(14), 11.25f,
+                  theme::steel, false, juce::Justification::centred);
+    }
+
+private:
+    Rectangle<int> column(size_t index) const
+    {
+        const auto width = getWidth() / static_cast<int>(knobs.size());
+        return { static_cast<int>(index) * width, 0, width, getHeight() };
+    }
+    std::vector<std::unique_ptr<juce::Slider>> knobs;
+    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> attachments;
+    juce::StringArray names;
+};
+
+void bindSelector(juce::ComboBox& selector, Parameters& parameters, const char* id)
+{
+    auto* parameter = static_cast<juce::AudioParameterChoice*>(parameters.state.getParameter(id));
+    selector.setName(id);
+    selector.setTitle(parameter->getName(128));
+    selector.addItemList(parameter->choices, 1);
+}
+
+class Module : public juce::Component
+{
+public:
+    explicit Module(const char* name) : title(name) {}
+    void showAssignment(bool assigned, float value, const char* unit)
+    {
+        const auto next = assigned ? "MOD max " + juce::String(value, 1) + unit : juce::String();
+        if (next != badge) { badge = next; repaint(); }
+    }
+    void paint(juce::Graphics& g) override
+    {
+        plate(g, getLocalBounds().toFloat());
+        g.setColour(theme::mint);
+        g.fillRect(13, 13, 2, 14);
+        print(g, title, { 21, 7, getWidth() - 38, 24 }, 15.0f);
+        print(g, badge, { getWidth() - 220, 7, 102, 24 }, 10.0f, theme::purple, true, juce::Justification::centredRight);
+    }
+
+private:
+    const juce::String title;
+    juce::String badge;
+};
+
+class OscillatorModule final : public Module
+{
+public:
+    OscillatorModule(Parameters& parameters, const char* title, size_t index)
+        : Module(title),
+          controls(parameters, { { "Octave", Parameters::id(index, Parameters::octave) },
+                                 { "Semitone", Parameters::id(index, Parameters::semitone) },
+                                 { "Fine tune", Parameters::id(index, Parameters::fine) },
+                                 { "Level", Parameters::id(index, Parameters::level) } }, 61)
+    {
+        const auto* id = Parameters::id(index, Parameters::waveform);
+        bindSelector(selector, parameters, id);
+        attachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(parameters.state, id, selector);
+        display.showWave(parameters.read().oscillators[index].waveform);
+        selector.onChange = [this] { if (selector.getSelectedId() > 0)
+            display.showWave(static_cast<Waveform>(selector.getSelectedId() - 1)); };
+        addAndMakeVisible(selector);
+        addAndMakeVisible(display);
+        addAndMakeVisible(controls);
+    }
+
+    void resized() override
+    {
+        selector.setBounds(getWidth() - 111, 8, 97, 23);
+        display.setBounds(13, 38, getWidth() - 26, 111);
+        controls.setBounds(12, 160, getWidth() - 24, getHeight() - 170);
+    }
+
+private:
+    juce::ComboBox selector;
+    WaveDisplay display;
+    KnobBank controls;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
+};
+
+// Graph backgrounds use the same recessed construction as oscillator displays.
+Rectangle<float> plotArea(juce::Graphics& g, Rectangle<int> area)
+{
+    const auto outer = area.toFloat();
+    g.setColour(theme::obsidian.darker(0.30f));
+    g.fillRoundedRectangle(outer, 4.0f);
+    g.setColour(theme::titanium);
+    g.drawRoundedRectangle(outer.reduced(0.5f), 4.0f, 1.0f);
+    auto plot = outer.reduced(12, 9);
+    plot.removeFromBottom(12.0f);
+    for (int i = 0; i <= 6; ++i)
+    {
+        g.setColour(theme::titanium.withAlpha(i % 2 == 0 ? 0.69f : 0.38f));
+        const auto x = plot.getX() + plot.getWidth() * static_cast<float>(i) / 6.0f;
+        g.drawVerticalLine(juce::roundToInt(x), plot.getY(), plot.getBottom());
+    }
+    for (int row = 0; row <= 4; ++row)
+    {
+        g.setColour(theme::titanium.withAlpha(row == 1 ? 0.8f : 0.45f));
+        const auto y = plot.getY() + plot.getHeight() * static_cast<float>(row) / 4.0f;
+        g.drawHorizontalLine(juce::roundToInt(y), plot.getX(), plot.getRight());
+    }
+    return plot;
+}
+
+class FilterModule final : public Module
+{
+public:
+    explicit FilterModule(Parameters& parameters)
+        : Module("Filter"),
+          controls(parameters, { { "Cutoff", Parameters::id(Parameters::cutoff) },
+                                 { "Resonance", Parameters::id(Parameters::resonance) },
+                                 { "Env depth", Parameters::id(Parameters::filterDepth) } }, 78),
+          cutoffGesture(*parameters.state.getParameter(Parameters::id(Parameters::cutoff)), [](float) {}),
+          resonanceGesture(*parameters.state.getParameter(Parameters::id(Parameters::resonance)), [](float) {})
+    {
+        setName("filter.response");
+        const auto* id = Parameters::id(Parameters::filterMode);
+        bindSelector(selector, parameters, id);
+        attachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(parameters.state, id, selector);
+        addAndMakeVisible(selector);
+        addAndMakeVisible(controls);
+        selector.onChange = [this] { update(); };
+        for (size_t i = 0; i < 3; ++i)
+            controls[i].onValueChange = [this] { update(); };
+        update();
+    }
+
+    void setPreviewSampleRate(double rate)
+    {
+        if (rate > 0.0 && rate != previewRate)
+        {
+            previewRate = rate;
+            update();
+        }
+    }
+
+    ~FilterModule() override { finishGesture(); }
+
+    void mouseDown(const juce::MouseEvent& event) override
+    {
+        if (!graph().contains(event.getPosition()) || !event.mods.isLeftButtonDown())
+            return;
+        dragging = true;
+        cutoffGesture.beginGesture();
+        resonanceGesture.beginGesture();
+        mouseDrag(event);
+    }
+
+    void mouseDrag(const juce::MouseEvent& event) override
+    {
+        if (!dragging) return;
+        const auto area = graph();
+        const auto x = juce::jlimit(0.0f, 1.0f, (event.position.x - static_cast<float>(area.getX())) / static_cast<float>(area.getWidth()));
+        const auto y = juce::jlimit(0.0f, 1.0f, (event.position.y - static_cast<float>(area.getY())) / static_cast<float>(area.getHeight()));
+        cutoffGesture.setValueAsPartOfGesture(20.0f * std::pow(maxFrequency() / 20.0f, x));
+        resonanceGesture.setValueAsPartOfGesture(0.5f + 7.5f * (1.0f - y));
+    }
+
+    void mouseUp(const juce::MouseEvent&) override { finishGesture(); }
+
+    void resized() override
+    {
+        selector.setBounds(getWidth() - 111, 8, 97, 23);
+        controls.setBounds(12, 160, getWidth() - 24, getHeight() - 170);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        Module::paint(g);
+        const auto area = Rectangle<int>(13, 38, getWidth() - 26, 111);
+        const auto plot = plotArea(g, area);
+        juce::Path trace;
+        for (size_t i = 0; i < spectrum.size(); ++i)
+        {
+            const auto x = plot.getX() + plot.getWidth() * static_cast<float>(i) / static_cast<float>(spectrum.size() - 1);
+            const auto y = plot.getY() + plot.getHeight() * juce::jlimit(0.0f, 1.0f, (12.0f - spectrum[i]) / 60.0f);
+            if (i == 0) trace.startNewSubPath(x, y);
+            else trace.lineTo(x, y);
+        }
+        g.setColour(theme::mint);
+        g.strokePath(trace, juce::PathStrokeType(1.7f));
+        const auto cutoff = static_cast<float>(controlsValue);
+        const auto ratio = juce::jlimit(0.0f, 1.0f, std::log(cutoff / 20.0f) / std::log(maxFrequency() / 20.0f));
+        g.setColour(theme::mint.withAlpha(0.40f));
+        g.drawVerticalLine(juce::roundToInt(plot.getX() + plot.getWidth() * ratio), plot.getY(), plot.getBottom());
+        const auto q = static_cast<float>(controls[1].getValue());
+        const auto handleY = plot.getBottom() - plot.getHeight() * (q - 0.5f) / 7.5f;
+        g.setColour(theme::mint);
+        g.fillEllipse(plot.getX() + plot.getWidth() * ratio - 3.0f, handleY - 3.0f, 6.0f, 6.0f);
+        print(g, juce::String(rateForGraph() / 1000.0, std::fmod(rateForGraph(), 1000.0) == 0.0 ? 0 : 1) + (previewRate > 0.0 ? " kHz" : " kHz preview"), { getWidth() / 2 - 55, 130, 110, 15 }, 10.0f, theme::steel, true, juce::Justification::centred);
+        print(g, "20 Hz", { 23, 130, 77, 15 }, 10.0f, theme::steel, true);
+        print(g, juce::String(maxFrequency() / 1000.0f, maxFrequency() == 20000.0f ? 0 : 1) + " kHz", { getWidth() - 102, 130, 78, 15 }, 10.0f,
+              theme::steel, true, juce::Justification::centredRight);
+    }
+
+private:
+    Rectangle<int> graph() const { return { 25, 47, getWidth() - 50, 81 }; }
+    void finishGesture()
+    {
+        if (!dragging) return;
+        dragging = false;
+        cutoffGesture.endGesture();
+        resonanceGesture.endGesture();
+    }
+    void update()
+    {
+        controlsValue = static_cast<float>(controls[0].getValue());
+        const FilterSettings settings { static_cast<FilterMode>(juce::jmax(0, selector.getSelectedId() - 1)),
+                                        controlsValue, static_cast<float>(controls[1].getValue()), 0.0f };
+        for (size_t i = 0; i < spectrum.size(); ++i)
+        {
+            const auto hz = 20.0 * std::pow(maxFrequency() / 20.0, static_cast<double>(i) / (spectrum.size() - 1));
+            spectrum[i] = juce::Decibels::gainToDecibels(static_cast<float>(filterPreviewGain(hz, rateForGraph(), settings)), -80.0f);
+        }
+        repaint();
+    }
+    juce::ComboBox selector;
+    KnobBank controls;
+    juce::ParameterAttachment cutoffGesture, resonanceGesture;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
+    bool dragging = false;
+    std::array<float, 130> spectrum {};
+    float controlsValue = 1850;
+    double previewRate = 0.0;
+    double rateForGraph() const { return previewRate > 0.0 ? previewRate : 48000.0; }
+    float maxFrequency() const { return juce::jlimit(21.0f, 20000.0f, static_cast<float>(0.45 * rateForGraph())); }
+};
+class EnvelopeModule final : public Module
+{
+public:
+    EnvelopeModule(Parameters& parameters, const char* title, bool amplitude)
+        : Module(title),
+          controls(parameters, { { "Attack", Parameters::id(amplitude ? Parameters::ampAttack : Parameters::filterAttack) },
+                                 { "Decay", Parameters::id(amplitude ? Parameters::ampDecay : Parameters::filterDecay) },
+                                 { "Sustain", Parameters::id(amplitude ? Parameters::ampSustain : Parameters::filterSustain) },
+                                 { "Release", Parameters::id(amplitude ? Parameters::ampRelease : Parameters::filterRelease) } }, 61)
+    {
+        addAndMakeVisible(controls);
+        for (size_t i = 0; i < 4; ++i)
+            controls[i].onValueChange = [this] { repaint(); };
+    }
+
+    void resized() override { controls.setBounds(graphWidth(), 37, getWidth() - graphWidth() - 10, 85); }
+
+    void paint(juce::Graphics& g) override
+    {
+        Module::paint(g);
+        const auto plot = plotArea(g, { 13, 38, graphWidth() - 24, 80 });
+        EnvelopeSettings settings { value(0), value(1), value(2) / 100.0f, value(3) };
+        Envelope envelope;
+        constexpr int rate = 1000;
+        envelope.start(rate, settings);
+        const auto hold = static_cast<int>(settings.attackMs + settings.decayMs + 160.0f);
+        const auto total = hold + static_cast<int>(settings.releaseMs);
+        juce::Path trace;
+        trace.startNewSubPath(plot.getX(), plot.getBottom());
+        int sample = 0;
+        float level = 0.0f;
+        for (int point = 1; point <= 180; ++point)
+        {
+            const auto goal = point * total / 180;
+            while (sample < goal)
+            {
+                if (sample == hold)
+                    envelope.release();
+                level = envelope.nextSample();
+                ++sample;
+            }
+            trace.lineTo(plot.getX() + plot.getWidth() * static_cast<float>(point) / 180.0f,
+                         plot.getBottom() - plot.getHeight() * level * 0.90f);
+        }
+        g.setColour(theme::mint);
+        g.strokePath(trace, juce::PathStrokeType(1.65f));
+        const auto releaseX = plot.getX() + plot.getWidth() * static_cast<float>(hold) / static_cast<float>(total);
+        g.setColour(theme::steel.withAlpha(0.55f));
+        g.drawVerticalLine(juce::roundToInt(releaseX), plot.getY(), plot.getBottom());
+        print(g, "0 ms", { 23, 102, 48, 14 }, 10.0f, theme::steel, true);
+        print(g, juce::String(total) + " ms", { graphWidth() - 81, 102, 60, 14 },
+              10.0f, theme::steel, true, juce::Justification::centredRight);
+    }
+
+private:
+    int graphWidth() const { return getWidth() * 45 / 100; }
+    float value(size_t index) { return static_cast<float>(controls[index].getValue()); }
+    KnobBank controls;
+};
+
+
+}
+
+struct SynthesisPanel::Content
+{
+    explicit Content(Parameters& p) : a(p, "Oscillator A", 0), b(p, "Oscillator B", 1),
+        filter(p), envelope(p, "Amplitude Envelope", true), filterEnvelope(p, "Filter Envelope", false) {}
+    OscillatorModule a, b;
+    FilterModule filter;
+    EnvelopeModule envelope, filterEnvelope;
+};
+
+SynthesisPanel::SynthesisPanel(Parameters& p) : content(std::make_unique<Content>(p))
+{
+    for (auto* item : std::array<juce::Component*, 5>{ &content->a, &content->b, &content->filter,
+                                                     &content->envelope, &content->filterEnvelope })
+        addAndMakeVisible(*item);
+}
+SynthesisPanel::~SynthesisPanel() = default;
+
+void SynthesisPanel::resized()
+{
+    auto area = getLocalBounds();
+    auto upper = area.removeFromTop(282);
+    const auto third = (upper.getWidth() - 24) / 3;
+    content->a.setBounds(upper.removeFromLeft(third));
+    upper.removeFromLeft(12);
+    content->b.setBounds(upper.removeFromLeft(third));
+    upper.removeFromLeft(12);
+    content->filter.setBounds(upper);
+    area.removeFromTop(12);
+    auto lower = area.removeFromTop(136);
+    content->envelope.setBounds(lower.removeFromLeft((lower.getWidth() - 12) / 2));
+    lower.removeFromLeft(12);
+    content->filterEnvelope.setBounds(lower);
+}
+
+void SynthesisPanel::setPreviewSampleRate(double rate) { content->filter.setPreviewSampleRate(rate); }
+
+void SynthesisPanel::showAssignments(const ModulationSettings& settings)
+{
+    const auto indicate = [&](Module& module, ModDestination destination, float scale, const char* unit)
+    {
+        float range = 0.0f;
+        for (const auto& route : settings.routes)
+            if (route.source != ModSource::off && route.destination == destination)
+                range += std::abs(route.amount) * scale;
+        module.showAssignment(range > 0.0f, range, unit);
+    };
+    indicate(content->a, ModDestination::oscillatorAPitch, 12.0f, " st");
+    indicate(content->b, ModDestination::oscillatorBPitch, 12.0f, " st");
+    indicate(content->filter, ModDestination::cutoff, 4.0f, " oct");
+}

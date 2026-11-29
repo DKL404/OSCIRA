@@ -1,0 +1,35 @@
+#pragma once
+
+#include <array>
+#include <juce_audio_basics/juce_audio_basics.h>
+
+enum class FilterMode { bypass, lowPass, highPass, bandPass };
+
+struct FilterSettings
+{
+    FilterMode mode = FilterMode::bypass;
+    float cutoffHz = 1000.0f;
+    float resonance = 0.70710678f;
+    float depthOctaves = 0.0f;
+};
+
+class VoiceFilter
+{
+public:
+    void start(double sampleRate, const FilterSettings&) noexcept;
+    void update(const FilterSettings&) noexcept;
+    float process(float input, float envelope, float matrixOctaves = 0.0f) noexcept;
+
+private:
+    float coefficient(float cutoffOctaves) const noexcept;
+
+    float rate = 48000.0f;
+    float maximumCutoff = 21600.0f;
+    float integrator1 = 0.0f;
+    float integrator2 = 0.0f;
+    float lastCutoffOctaves = 0.0f;
+    int untilUpdate = 0;
+    bool wasBypassed = true;
+    juce::LinearSmoothedValue<float> cutoff, damping, depth, coefficientRamp;
+    std::array<juce::LinearSmoothedValue<float>, 4> mix;
+};

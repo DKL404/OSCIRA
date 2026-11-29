@@ -1,0 +1,327 @@
+#include "Parameters.h"
+
+#include <cmath>
+
+namespace
+{
+class DiscreteParameter final : public juce::AudioParameterInt
+{
+public:
+    using juce::AudioParameterInt::AudioParameterInt;
+    bool isDiscrete() const override { return true; }
+};
+
+constexpr const char* ids[Parameters::oscillatorCount][Parameters::controlCount] {
+    { "oscA.waveform", "oscA.octave", "oscA.semitone", "oscA.fine", "oscA.level" },
+    { "oscB.waveform", "oscB.octave", "oscB.semitone", "oscB.fine", "oscB.level" }
+};
+constexpr const char* voiceIds[Parameters::voiceControlCount] {
+    "filter.mode", "filter.cutoff", "filter.resonance", "filter.depth",
+    "ampEnv.attack", "ampEnv.decay", "ampEnv.sustain", "ampEnv.release",
+    "filterEnv.attack", "filterEnv.decay", "filterEnv.sustain", "filterEnv.release"
+};
+constexpr const char* lfoIds[ModulationSettings::lfoCount][Parameters::lfoControlCount] {
+    { "lfo1.waveform", "lfo1.rate", "lfo1.depth", "lfo1.phase", "lfo1.sync", "lfo1.division" },
+    { "lfo2.waveform", "lfo2.rate", "lfo2.depth", "lfo2.phase", "lfo2.sync", "lfo2.division" }
+};
+constexpr const char* routeIds[ModulationSettings::routeCount][Parameters::routeControlCount] {
+    { "route1.source", "route1.destination", "route1.amount" },
+    { "route2.source", "route2.destination", "route2.amount" },
+    { "route3.source", "route3.destination", "route3.amount" },
+    { "route4.source", "route4.destination", "route4.amount" }
+};
+constexpr const char* effectIds[Parameters::effectControlCount] {
+    "fx.distortion.enabled", "fx.distortion.drive", "fx.distortion.tone", "fx.distortion.mix", "fx.distortion.output",
+    "fx.chorus.enabled", "fx.chorus.rate", "fx.chorus.depth", "fx.chorus.width", "fx.chorus.mix",
+    "fx.delay.enabled", "fx.delay.time", "fx.delay.feedback", "fx.delay.mode", "fx.delay.clock", "fx.delay.division", "fx.delay.mix",
+    "fx.reverb.enabled", "fx.reverb.size", "fx.reverb.decay", "fx.reverb.damping", "fx.reverb.width", "fx.reverb.mix"
+};
+}
+
+Parameters::Parameters(juce::AudioProcessor& processor)
+    : state(processor, nullptr, "STRATUM", createLayout())
+{
+    for (size_t oscillator = 0; oscillator < oscillatorCount; ++oscillator)
+        for (size_t control = 0; control < controlCount; ++control)
+            values[oscillator][control] = state.getRawParameterValue(ids[oscillator][control]);
+
+    for (size_t i = 0; i < voiceValues.size(); ++i)
+        voiceValues[i] = state.getRawParameterValue(voiceIds[i]);
+
+    const auto cache = [this](auto& valuesToCache, const auto& parameterIds)
+    {
+        for (size_t i = 0; i < valuesToCache.size(); ++i)
+            for (size_t j = 0; j < valuesToCache[i].size(); ++j)
+                valuesToCache[i][j] = state.getRawParameterValue(parameterIds[i][j]);
+    };
+    cache(lfoValues, lfoIds);
+    cache(routeValues, routeIds);
+    for (size_t i = 0; i < effectValues.size(); ++i)
+        effectValues[i] = state.getRawParameterValue(effectIds[i]);
+}
+
+const char* Parameters::id(size_t oscillator, Control control) noexcept
+{
+    return ids[oscillator][control];
+}
+
+const char* Parameters::id(VoiceControl control) noexcept
+{
+    return voiceIds[control];
+}
+
+const char* Parameters::id(size_t lfo, LfoControl control) noexcept
+{
+    return lfoIds[lfo][control];
+}
+
+const char* Parameters::id(size_t route, RouteControl control) noexcept
+{
+    return routeIds[route][control];
+}
+
+const char* Parameters::id(EffectControl control) noexcept
+{
+    return effectIds[control];
+}
+
+EffectsSettings Parameters::readEffects() const noexcept
+{
+    const auto raw = [this](EffectControl control) { return effectValues[control]->load(std::memory_order_relaxed); };
+    const auto enabled = [&](EffectControl control) { return raw(control) != 0.0f; };
+    const auto percent = [&](EffectControl control) { return raw(control) * 0.01f; };
+    EffectsSettings result;
+    result.distortion = { enabled(distortionEnabled), raw(distortionDrive), percent(distortionTone),
+                          percent(distortionMix), raw(distortionOutput) };
+    result.chorus = { enabled(chorusEnabled), raw(chorusRate), raw(chorusDepth),
+                      percent(chorusWidth), percent(chorusMix) };
+    result.delay = { enabled(delayEnabled), raw(delayTime), percent(delayFeedback), enabled(delayMode),
+                     enabled(delayClock), static_cast<int>(raw(delayDivision)), percent(delayMix) };
+    result.reverb = { enabled(reverbEnabled), percent(reverbSize), raw(reverbDecay),
+                      percent(reverbDamping), percent(reverbWidth), percent(reverbMix) };
+    return result;
+}
+
+void Parameters::restore(juce::ValueTree restored)
+{
+    if (!restored.hasType(state.state.getType()))
+        return;
+
+    // APVTS retains current values for absent children. Populate legacy omissions explicitly.
+    const auto addDefault = [&](const char* parameterId)
+    {
+        if (restored.getChildWithProperty("id", parameterId).isValid())
+            return;
+
+        auto* parameter = state.getParameter(parameterId);
+        juce::ValueTree entry("PARAM");
+        entry.setProperty("id", parameterId, nullptr);
+        entry.setProperty("value", parameter->convertFrom0to1(parameter->getDefaultValue()), nullptr);
+        restored.appendChild(entry, nullptr);
+    };
+    for (const auto* parameterId : voiceIds)
+        addDefault(parameterId);
+    for (const auto& lfo : lfoIds)
+        for (const auto* parameterId : lfo)
+            addDefault(parameterId);
+    for (const auto& route : routeIds)
+        for (const auto* parameterId : route)
+            addDefault(parameterId);
+
+    for (const auto* parameterId : effectIds)
+        addDefault(parameterId);
+
+    state.replaceState(restored);
+}
+
+Parameters::Snapshot Parameters::read() const noexcept
+{
+    Snapshot snapshot;
+
+    for (size_t i = 0; i < snapshot.oscillators.size(); ++i)
+    {
+        const auto& raw = values[i];
+        snapshot.oscillators[i] = {
+            static_cast<Waveform>(static_cast<int>(raw[waveform]->load(std::memory_order_relaxed))),
+            raw[octave]->load(std::memory_order_relaxed),
+            raw[semitone]->load(std::memory_order_relaxed),
+            raw[fine]->load(std::memory_order_relaxed),
+            raw[level]->load(std::memory_order_relaxed) * 0.01f
+        };
+    }
+
+    const auto load = [this](VoiceControl control)
+    {
+        return voiceValues[control]->load(std::memory_order_relaxed);
+    };
+
+    snapshot.filter = { static_cast<FilterMode>(static_cast<int>(load(filterMode))),
+                        load(cutoff), load(resonance), load(filterDepth) };
+    snapshot.amplitude = { load(ampAttack), load(ampDecay), load(ampSustain) * 0.01f, load(ampRelease) };
+    snapshot.modulation = { load(filterAttack), load(filterDecay), load(filterSustain) * 0.01f, load(filterRelease) };
+    const auto raw = [](const auto& valuesForRow, auto control)
+    {
+        return valuesForRow[control]->load(std::memory_order_relaxed);
+    };
+    for (size_t i = 0; i < lfoValues.size(); ++i)
+    {
+        const auto& lfo = lfoValues[i];
+        snapshot.matrix.lfos[i] = {
+            static_cast<LfoWaveform>(static_cast<int>(raw(lfo, lfoWave))), raw(lfo, lfoRate),
+            raw(lfo, lfoDepth) * 0.01f, raw(lfo, lfoPhase) / 360.0f, raw(lfo, lfoSync) != 0.0f,
+            static_cast<int>(raw(lfo, lfoDivision))
+        };
+    }
+    for (size_t i = 0; i < routeValues.size(); ++i)
+    {
+        const auto& route = routeValues[i];
+        snapshot.matrix.routes[i] = {
+            static_cast<ModSource>(static_cast<int>(raw(route, routeSource))),
+            static_cast<ModDestination>(static_cast<int>(raw(route, routeDestination))),
+            raw(route, routeAmount) * 0.01f
+        };
+    }
+    snapshot.effects = readEffects();
+    return snapshot;
+}
+
+juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+
+    for (size_t i = 0; i < oscillatorCount; ++i)
+    {
+        const juce::String prefix = i == 0 ? "Oscillator A " : "Oscillator B ";
+        auto parameterId = [i](Control control) { return juce::ParameterID { id(i, control), 1 }; };
+        layout.add(
+            std::make_unique<juce::AudioParameterChoice>(parameterId(waveform), prefix + "Waveform",
+                juce::StringArray { "Sine", "Sawtooth", "Square", "Triangle" }, 0),
+            std::make_unique<DiscreteParameter>(parameterId(octave), prefix + "Octave", -3, 3, 0),
+            std::make_unique<DiscreteParameter>(parameterId(semitone), prefix + "Semitone", -12, 12, 0),
+            std::make_unique<DiscreteParameter>(parameterId(fine), prefix + "Fine Tune", -100, 100, 0,
+                juce::AudioParameterIntAttributes().withLabel("cents")),
+            std::make_unique<DiscreteParameter>(parameterId(level), prefix + "Volume", 0, 100, i == 0 ? 100 : 0,
+                juce::AudioParameterIntAttributes().withLabel("%")));
+    }
+
+    layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id(filterMode), 2 },
+        "Filter Mode", juce::StringArray { "Bypass", "Low-pass", "High-pass", "Band-pass" }, 0));
+
+    const auto addFloat = [&layout](VoiceControl control, const char* name, juce::NormalisableRange<float> range,
+                                    float initialValue, const char* unit)
+    {
+        layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID { id(control), 2 }, name,
+            range, initialValue, juce::AudioParameterFloatAttributes().withLabel(unit)));
+    };
+
+    const juce::NormalisableRange<float> cutoffRange { 20.0f, 20000.0f,
+        [](float low, float high, float position) { return low * std::pow(high / low, position); },
+        [](float low, float high, float hz) { return std::log(hz / low) / std::log(high / low); },
+        [](float low, float high, float hz) { return juce::jlimit(low, high, std::round(hz * 10.0f) * 0.1f); }
+    };
+    addFloat(cutoff, "Filter Cutoff", cutoffRange, 1000.0f, "Hz");
+    addFloat(resonance, "Filter Resonance", { 0.5f, 8.0f, 0.001f }, 0.707f, "Q");
+    addFloat(filterDepth, "Filter Envelope Depth", { -8.0f, 8.0f, 0.01f }, 0.0f, "oct");
+
+    juce::NormalisableRange<float> timeRange { 2.0f, maximumReleaseMs, 0.1f };
+    timeRange.setSkewForCentre(100.0f);
+    addFloat(ampAttack, "Amp Attack", timeRange, 5.0f, "ms");
+    addFloat(ampDecay, "Amp Decay", timeRange, 100.0f, "ms");
+    addFloat(ampSustain, "Amp Sustain", { 0.0f, 100.0f, 0.1f }, 100.0f, "%");
+    addFloat(ampRelease, "Amp Release", timeRange, 30.0f, "ms");
+    addFloat(filterAttack, "Filter Env Attack", timeRange, 5.0f, "ms");
+    addFloat(filterDecay, "Filter Env Decay", timeRange, 100.0f, "ms");
+    addFloat(filterSustain, "Filter Env Sustain", { 0.0f, 100.0f, 0.1f }, 0.0f, "%");
+    addFloat(filterRelease, "Filter Env Release", timeRange, 30.0f, "ms");
+    juce::NormalisableRange<float> rateRange { 0.01f, 30.0f, 0.01f };
+    rateRange.setSkewForCentre(2.0f);
+    for (size_t i = 0; i < ModulationSettings::lfoCount; ++i)
+    {
+        const auto prefix = "LFO " + juce::String(i + 1) + " ";
+        const auto parameterId = [i](LfoControl control) { return juce::ParameterID { id(i, control), 3 }; };
+        layout.add(
+            std::make_unique<juce::AudioParameterChoice>(parameterId(lfoWave), prefix + "Waveform",
+                juce::StringArray { "Sine", "Triangle", "Sawtooth", "Square" }, 0),
+            std::make_unique<juce::AudioParameterFloat>(parameterId(lfoRate), prefix + "Rate", rateRange, 1.0f,
+                juce::AudioParameterFloatAttributes().withLabel("Hz")),
+            std::make_unique<juce::AudioParameterFloat>(parameterId(lfoDepth), prefix + "Global Depth",
+                juce::NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 100.0f,
+                juce::AudioParameterFloatAttributes().withLabel("%")),
+            std::make_unique<juce::AudioParameterFloat>(parameterId(lfoPhase), prefix + "Phase",
+                juce::NormalisableRange<float> { 0.0f, 360.0f, 0.1f }, 0.0f,
+                juce::AudioParameterFloatAttributes().withLabel("deg")),
+            std::make_unique<juce::AudioParameterChoice>(parameterId(lfoSync), prefix + "Clock",
+                juce::StringArray { "Free (Hz)", "Host Sync" }, 0),
+            std::make_unique<juce::AudioParameterChoice>(parameterId(lfoDivision), prefix + "Beat Division",
+                juce::StringArray { "1/1", "1/1 dotted", "1/1 triplet", "1/2", "1/2 dotted", "1/2 triplet",
+                    "1/4", "1/4 dotted", "1/4 triplet", "1/8", "1/8 dotted", "1/8 triplet",
+                    "1/16", "1/16 dotted", "1/16 triplet" }, 6));
+    }
+
+    for (size_t i = 0; i < ModulationSettings::routeCount; ++i)
+    {
+        const auto prefix = "Route " + juce::String(i + 1) + " ";
+        const auto parameterId = [i](RouteControl control) { return juce::ParameterID { id(i, control), 3 }; };
+        layout.add(
+            std::make_unique<juce::AudioParameterChoice>(parameterId(routeSource), prefix + "Source",
+                juce::StringArray { "Off", "LFO 1", "LFO 2", "Amplitude Envelope", "Filter Envelope" }, 0),
+            std::make_unique<juce::AudioParameterChoice>(parameterId(routeDestination), prefix + "Destination",
+                juce::StringArray { "Off", "Filter Cutoff", "Oscillator A Pitch", "Oscillator B Pitch", "Amplitude Level" }, 0),
+            std::make_unique<juce::AudioParameterFloat>(parameterId(routeAmount), prefix + "Amount",
+                juce::NormalisableRange<float> { -100.0f, 100.0f, 0.1f }, 0.0f,
+                juce::AudioParameterFloatAttributes().withLabel("%")));
+    }
+    const auto effectSwitch = [&layout](EffectControl control, const char* name)
+    {
+        layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { id(control), 4 }, name, false));
+    };
+    const auto effectValue = [&layout](EffectControl control, const char* name, juce::NormalisableRange<float> range,
+                                      float initialValue, const char* unit)
+    {
+        layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID { id(control), 4 }, name, range,
+            initialValue, juce::AudioParameterFloatAttributes().withLabel(unit)));
+    };
+    const auto effectChoice = [&layout](EffectControl control, const char* name, juce::StringArray choices, int initialValue)
+    {
+        layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id(control), 4 }, name,
+            std::move(choices), initialValue));
+    };
+
+    const juce::NormalisableRange<float> percentage { 0.0f, 100.0f, 0.1f };
+    effectSwitch(distortionEnabled, "Distortion Enable");
+    effectValue(distortionDrive, "Distortion Drive", { 0.0f, 36.0f, 0.1f }, 6.0f, "dB");
+    effectValue(distortionTone, "Distortion Tone", percentage, 65.0f, "%");
+    effectValue(distortionMix, "Distortion Mix", percentage, 35.0f, "%");
+    effectValue(distortionOutput, "Distortion Output", { -24.0f, 12.0f, 0.1f }, 0.0f, "dB");
+
+    effectSwitch(chorusEnabled, "Chorus Enable");
+    juce::NormalisableRange<float> chorusRateRange { 0.05f, 5.0f, 0.01f };
+    chorusRateRange.setSkewForCentre(0.75f);
+    effectValue(chorusRate, "Chorus Rate", chorusRateRange, 0.35f, "Hz");
+    effectValue(chorusDepth, "Chorus Depth", { 0.0f, 8.0f, 0.1f }, 3.0f, "ms");
+    effectValue(chorusWidth, "Chorus Width", percentage, 70.0f, "%");
+    effectValue(chorusMix, "Chorus Mix", percentage, 30.0f, "%");
+
+    effectSwitch(delayEnabled, "Delay Enable");
+    juce::NormalisableRange<float> delayTimeRange { 1.0f, 2000.0f, 0.1f };
+    delayTimeRange.setSkewForCentre(350.0f);
+    effectValue(delayTime, "Delay Time", delayTimeRange, 350.0f, "ms");
+    effectValue(delayFeedback, "Delay Feedback", { 0.0f, 85.0f, 0.1f }, 35.0f, "%");
+    effectChoice(delayMode, "Delay Mode", { "Stereo", "Ping-pong" }, 0);
+    effectChoice(delayClock, "Delay Clock", { "Free (ms)", "Host Sync" }, 0);
+    effectChoice(delayDivision, "Delay Beat Division",
+        { "1/1", "1/1 dotted", "1/1 triplet", "1/2", "1/2 dotted", "1/2 triplet",
+          "1/4", "1/4 dotted", "1/4 triplet", "1/8", "1/8 dotted", "1/8 triplet",
+          "1/16", "1/16 dotted", "1/16 triplet" }, 6);
+    effectValue(delayMix, "Delay Mix", percentage, 30.0f, "%");
+
+    effectSwitch(reverbEnabled, "Reverb Enable");
+    effectValue(reverbSize, "Reverb Room Size", percentage, 50.0f, "%");
+    juce::NormalisableRange<float> reverbDecayRange { 0.15f, 12.0f, 0.01f };
+    reverbDecayRange.setSkewForCentre(2.5f);
+    effectValue(reverbDecay, "Reverb Decay", reverbDecayRange, 2.5f, "s");
+    effectValue(reverbDamping, "Reverb Damping", percentage, 50.0f, "%");
+    effectValue(reverbWidth, "Reverb Width", percentage, 80.0f, "%");
+    effectValue(reverbMix, "Reverb Mix", percentage, 25.0f, "%");
+    return layout;
+}

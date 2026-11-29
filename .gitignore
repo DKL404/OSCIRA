@@ -1,0 +1,49 @@
+# CMake output and locally populated dependency caches
+/build/
+/build-*/
+/cmake-build-*/
+/out/
+/Dependencies/
+_deps/
+CMakeFiles/
+CMakeCache.txt
+CMakeUserPresets.json
+cmake_install.cmake
+compile_commands.json
+
+# Visual Studio workspace and generated projects
+.vs/
+*.sln
+*.slnx
+*.vcxproj
+*.vcxproj.filters
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+
+# Native build products and release archives
+*.vst3
+*.dll
+*.exe
+*.lib
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.zip
+*.7z
+
+# Local presets, backups and machine-specific files
+/Back Ups/
+/Backups/
+*.stratum
+favourites.txt
+.env
+.env.*
+!.env.example
+*.log
+*.tmp
+*.bak
+Thumbs.db
+Desktop.ini
