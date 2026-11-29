@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22)
+project(OsciraRingBandwidthGate LANGUAGES CXX)
+add_executable(OsciraRingBandwidthGate RingBandwidthGate.cpp)
+target_compile_features(OsciraRingBandwidthGate PRIVATE cxx_std_20)
+if(MSVC)
+    target_compile_options(OsciraRingBandwidthGate PRIVATE /W4)
+endif()

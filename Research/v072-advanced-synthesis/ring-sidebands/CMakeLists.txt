@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22)
+project(OsciraRingSidebands LANGUAGES CXX)
+add_executable(OsciraRingSidebands Sidebands.cpp)
+target_compile_features(OsciraRingSidebands PRIVATE cxx_std_20)
+if(MSVC)
+    target_compile_options(OsciraRingSidebands PRIVATE /W4)
+endif()

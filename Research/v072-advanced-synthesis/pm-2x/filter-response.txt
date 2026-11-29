@@ -1,0 +1,12 @@
+Passband [0,.45 Fs]: -0.000298 to 0.000339 dB
+Stopband [.55 Fs,Fs]: -88.161 dB maximum
+Response 0.4500000 Fs: -0.000 dB
+Response 0.4600000 Fs: -0.005 dB
+Response 0.4700000 Fs: -0.126 dB
+Response 0.4800000 Fs: -0.745 dB
+Response 0.4900000 Fs: -2.480 dB
+Response 0.5000000 Fs: -6.021 dB
+Response 0.5500000 Fs: -98.258 dB
+Response 0.5429688 Fs: -91.145 dB
+Even-input impulse peak: base sample 32, value 0.5
+48 kHz, 750 Hz matched dry/wet tone, 50%: no dry delay -104.365 dB, aligned 0.000053 dB

@@ -1,0 +1,5 @@
+Streaming 50% dry/wet at 750 Hz: aligned 0.000053 dB, undelayed dry -104.365 dB
+Stereo sum-before-decimate versus five filtered lanes with primary/fade: peak delta 4.4408921E-16 FS
+Cold activation at unity input: first even output 0, at sample 64 1
+Original-fixture J1 sideband: measured 0.576735376, expected 0.576735376, delta -0.000000 dB
+No timing/latency changes to the accepted plug-in. This fixture does not model host PDC.
