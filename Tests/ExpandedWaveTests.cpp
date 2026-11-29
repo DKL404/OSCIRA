@@ -1,3 +1,4 @@
+#include "LayerStateFixture.h"
 #include "PluginProcessor.h"
 
 #include <complex>
@@ -261,11 +262,12 @@ void set(StratumProcessor& synth, const char* id, float native)
 void migrationAndTransitions()
 {
     StratumProcessor original, restored;
-    check(original.getParameters().size() == 81, "Expected 81 app parameters");
+    check(original.getParameters().size() == 98, "Expected 98 app parameters");
     set(original, "oscA.waveform", 2);
     set(original, "route1.destination", 3);
     check(original.patch.assign(0, "filter.cutoff", 0.8f, 0.2f), "Legacy macro fixture unavailable");
     auto legacy = original.patch.capture().createCopy();
+    removeV071Parameters(legacy);
     for (int i = legacy.getNumChildren(); --i >= 0;)
     {
         const auto name = legacy.getChild(i).getProperty("id").toString();

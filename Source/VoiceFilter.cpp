@@ -94,3 +94,53 @@ float VoiceFilter::process(float input, float envelope, float matrixOctaves) noe
     return dry * input + mix[1].getNextValue() * low + mix[2].getNextValue() * high
          + mix[3].getNextValue() * band * r;
 }
+
+
+std::array<float, 2> VoiceFilter::processStereo(float left, float right, float envelope, float matrixOctaves) noexcept
+{
+    const auto cutoffOctaves = cutoff.getNextValue() + depth.getNextValue() * envelope + matrixOctaves;
+    const auto r = damping.getNextValue();
+    const auto dry = mix[0].getNextValue();
+    if (dry >= 1.0f && !mix[0].isSmoothing())
+    {
+        if (!wasBypassed)
+            for (size_t i = 1; i < mix.size(); ++i)
+                mix[i].setCurrentAndTargetValue(0.0f);
+        wasBypassed = true;
+        return {left, right};
+    }
+    if (wasBypassed)
+    {
+        integrator1 = integrator2 = rightIntegrator1 = rightIntegrator2 = 0.0f;
+        lastCutoffOctaves = cutoffOctaves;
+        coefficientRamp.setCurrentAndTargetValue(coefficient(cutoffOctaves));
+        untilUpdate = coefficientInterval;
+        wasBypassed = false;
+    }
+    else if (--untilUpdate == 0)
+    {
+        if (cutoffOctaves != lastCutoffOctaves)
+        {
+            coefficientRamp.setTargetValue(coefficient(cutoffOctaves));
+            lastCutoffOctaves = cutoffOctaves;
+        }
+        untilUpdate = coefficientInterval;
+    }
+
+    const auto g = coefficientRamp.getNextValue();
+    const auto damped = g + r;
+    const auto denominator = 1.0f + g * damped;
+    const auto lowWeight = mix[1].getNextValue();
+    const auto highWeight = mix[2].getNextValue();
+    const auto bandWeight = mix[3].getNextValue();
+    const auto lane = [&](float input, float& i1, float& i2)
+    {
+        const auto high = (input - damped * i1 - i2) / denominator;
+        const auto band = g * high + i1;
+        const auto low = g * band + i2;
+        i1 = g * high + band;
+        i2 = g * band + low;
+        return dry * input + lowWeight * low + highWeight * high + bandWeight * band * r;
+    };
+    return {lane(left, integrator1, integrator2), lane(right, rightIntegrator1, rightIntegrator2)};
+}

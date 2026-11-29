@@ -50,7 +50,8 @@ private:
     std::array<std::uint64_t, 2> consumedClip {};
     std::uint32_t clipEvent = 0;
     std::atomic<unsigned> prepared {0};
-    std::uint64_t sequence = 0, stream = 0;
+    std::uint64_t sequence = 0, stream = 0, layoutSession = 0;
+    unsigned layoutChannels = 0;
     double rate = 0.0;
 };
 }

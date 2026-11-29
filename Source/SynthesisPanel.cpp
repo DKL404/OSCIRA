@@ -178,8 +178,18 @@ public:
         if (caption != next) { caption = next; repaint(142, 40, getWidth() - 155, 22); }
     }
 
+    void setLayerCount(int count)
+    {
+        if (layerCount == count) return;
+        layerCount = count;
+        repaint(getWidth() / 2 - 32, 103, 64, 16);
+    }
+
     void paintOverChildren(juce::Graphics& g) override
     {
+        if (layerCount > 1)
+            print(g, "UNI " + juce::String(layerCount), {getWidth() / 2 - 32, 103, 64, 16}, 10,
+                  theme::mint, true, juce::Justification::centred);
         print(g, caption, {142, 41, getWidth() - 161, 18}, 13, theme::purple, true, juce::Justification::centredRight);
         constexpr std::array<const char*, 4> labels {"Shape unavailable", "Pulse width", "Fold drive", "Organ blend"};
         print(g, labels[static_cast<size_t>(selected)], {20, 119, 116, 37}, 14,
@@ -201,6 +211,7 @@ private:
 
     Parameters& state;
     size_t oscillator;
+    int layerCount = 1;
     ExpandedWave selected = ExpandedWave::legacy;
     juce::String caption, pulseCaption;
     juce::ComboBox selector;
@@ -523,29 +534,184 @@ private:
 
 }
 
+namespace
+{
+class UnisonModule final : public Module
+{
+public:
+    UnisonModule(Parameters& state, size_t index)
+        : Module(index == 0 ? "Oscillator A Unison" : "Oscillator B Unison"),
+          knobs(state, {{"Layers", Parameters::id(index, Parameters::unisonCount)},
+                        {"Detune", Parameters::id(index, Parameters::unisonDetune)},
+                        {"Spread", Parameters::id(index, Parameters::unisonSpread)},
+                        {"Blend", Parameters::id(index, Parameters::unisonBlend)},
+                        {"Start phase", Parameters::id(index, Parameters::unisonPhase)},
+                        {"Phase random", Parameters::id(index, Parameters::unisonRandom)}}, 70)
+    {
+        addAndMakeVisible(knobs);
+        for (size_t i = 0; i < 6; ++i)
+            knobs[i].onValueChange = [this] { refresh(); };
+        knobs[4].setTooltip("Starting phase applies to newly started notes and layers.");
+        knobs[5].setTooltip("Phase randomisation applies to newly started notes and layers.");
+        refresh();
+    }
+
+    void resized() override { knobs.setBounds(14, 118, getWidth() - 28, getHeight() - 133); }
+
+    void paint(juce::Graphics& g) override
+    {
+        Module::paint(g);
+        const auto area = plotArea(g, {14, 37, getWidth() - 28, 70});
+        const auto count = juce::roundToInt(knobs[0].getValue());
+        const auto detune = static_cast<float>(knobs[1].getValue());
+        const auto spread = static_cast<float>(knobs[2].getValue() / 100);
+        const auto blend = knobs[3].getValue();
+        print(g, "CONFIGURED LAYER POSITIONS", {23, 39, 240, 15}, 10, theme::steel, true);
+        print(g, count == 1 ? "SINGLE  /  UNISON INACTIVE" : blend == 0 ? "DRY ANCHOR ONLY" : "DETUNE / PAN",
+              {getWidth() - 209, 39, 185, 15}, 10, theme::steel, true, juce::Justification::centredRight);
+        g.setColour(theme::steel.withAlpha(0.45f));
+        g.drawHorizontalLine(83, area.getX() + 15, area.getRight() - 15);
+        g.drawVerticalLine(juce::roundToInt(area.getCentreX()), 61, 94);
+        for (int i = 0; i < count; ++i)
+        {
+            const auto position = count == 1 ? 0.0f : 2.0f * i / (count - 1) - 1;
+            const auto x = area.getCentreX() + position * spread * (area.getWidth() * 0.44f);
+            const auto y = 82.0f - 12.0f * position * detune / 50.0f;
+            g.setColour(theme::mint.withAlpha(count == 1 || blend > 0 ? 1.0f : 0.32f));
+            g.fillEllipse(x - 3, y - 3, 6, 6);
+            // At narrow spreads centre-aligned labels would obscure each other.
+            if (count == 1 || spread > 0.35f || i == count - 1)
+                print(g, juce::String(position * detune, 1) + " ct",
+                      {juce::roundToInt(x) - 27, juce::roundToInt(y) - 18, 54, 13},
+                      10, theme::steel, true, juce::Justification::centred);
+        }
+        print(g, "L", {22, 84, 22, 18}, 11, theme::steel, true);
+        print(g, "R", {getWidth() - 36, 84, 20, 18}, 11, theme::steel, true);
+    }
+
+private:
+    void refresh()
+    {
+        for (size_t i = 1; i < 6; ++i)
+        {
+            knobs[i].setEnabled(knobs[0].getValue() > 1);
+            knobs[i].setAlpha(knobs[i].isEnabled() ? 1.0f : 0.45f);
+        }
+        repaint(14, 37, getWidth() - 28, 70);
+    }
+    KnobBank knobs;
+};
+
+class AuxiliaryModule final : public Module
+{
+public:
+    AuxiliaryModule(Parameters& state, bool sub)
+        : Module(sub ? "Sub Oscillator" : "Noise Generator"),
+          controls(state, sub
+              ? std::initializer_list<std::pair<const char*, const char*>> {{"Octave", Parameters::id(Parameters::subOctave)},
+                                                                          {"Level", Parameters::id(Parameters::subLevel)}}
+              : std::initializer_list<std::pair<const char*, const char*>> {{"Level", Parameters::id(Parameters::noiseLevel)}}, 76),
+          level(controls[sub ? 1u : 0u])
+    {
+        const auto* id = Parameters::id(sub ? Parameters::subWaveform : Parameters::noiseType);
+        bindSelector(selector, state, id);
+        binding = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(state.state, id, selector);
+        addAndMakeVisible(controls);
+        addAndMakeVisible(selector);
+        level.onValueChange = [this] { repaint(14, 42, 250, 50); };
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        Module::paint(g);
+        print(g, level.getValue() == 0 ? "MUTED" : "CENTRED  /  PRE-FILTER", {22, 43, 230, 25},
+              13, level.getValue() == 0 ? theme::steel : theme::mint, true);
+    }
+
+    void resized() override
+    {
+        selector.setBounds(22, 74, 166, 27);
+        controls.setBounds(219, 38, getWidth() - 243, getHeight() - 48);
+    }
+
+private:
+    juce::ComboBox selector;
+    KnobBank controls;
+    juce::Slider& level;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> binding;
+};
+}
+
 struct SynthesisPanel::Content
 {
-    explicit Content(Parameters& p) : a(p, "Oscillator A", 0), b(p, "Oscillator B", 1),
-        filter(p), envelope(p, "Amplitude Envelope", true), filterEnvelope(p, "Filter Envelope", false) {}
+    explicit Content(Parameters& p) : parameters(p), a(p, "Oscillator A", 0), b(p, "Oscillator B", 1),
+        filter(p), envelope(p, "Amplitude Envelope", true), filterEnvelope(p, "Filter Envelope", false),
+        unisonA(p, 0), unisonB(p, 1), sub(p, true), noise(p, false) {}
+    Parameters& parameters;
+    juce::TextButton voice {"Voice"}, layers {"Layers"};
+    bool showLayers = false;
     std::array<float, 6> ranges {};
     juce::String representative;
     OscillatorModule a, b;
     FilterModule filter;
     EnvelopeModule envelope, filterEnvelope;
+    UnisonModule unisonA, unisonB;
+    AuxiliaryModule sub, noise;
 };
 
 SynthesisPanel::SynthesisPanel(Parameters& p) : content(std::make_unique<Content>(p))
 {
-    for (auto* item : std::array<juce::Component*, 5>{ &content->a, &content->b, &content->filter,
-                                                     &content->envelope, &content->filterEnvelope })
-        addAndMakeVisible(*item);
+    for (auto* item : std::array<juce::Component*, 11>{ &content->a, &content->b, &content->filter,
+            &content->envelope, &content->filterEnvelope, &content->unisonA, &content->unisonB,
+            &content->sub, &content->noise, &content->voice, &content->layers })
+        addChildComponent(item);
+    content->voice.setVisible(true);
+    content->layers.setVisible(true);
+    const auto select = [this](bool layers)
+    {
+        content->showLayers = layers;
+        content->voice.setToggleState(!layers, juce::dontSendNotification);
+        content->layers.setToggleState(layers, juce::dontSendNotification);
+        for (auto* tab : {&content->voice, &content->layers})
+        {
+            const bool selected = tab == (layers ? &content->layers : &content->voice);
+            const auto colour = selected ? dark::theme::graphite.interpolatedWith(dark::theme::mint, 0.20f)
+                                         : dark::theme::graphite;
+            tab->setColour(juce::TextButton::buttonColourId, colour);
+            tab->setColour(juce::TextButton::buttonOnColourId, colour);
+            tab->setColour(juce::TextButton::textColourOnId, dark::theme::mint);
+        }
+        for (auto* item : std::array<juce::Component*, 5>{ &content->a, &content->b, &content->filter,
+                                                         &content->envelope, &content->filterEnvelope })
+            item->setVisible(!layers);
+        for (auto* item : std::array<juce::Component*, 4>{ &content->unisonA, &content->unisonB, &content->sub, &content->noise })
+            item->setVisible(layers);
+        repaint();
+    };
+    content->voice.onClick = [select] { select(false); };
+    content->layers.onClick = [select] { select(true); };
+    select(false);
 }
 SynthesisPanel::~SynthesisPanel() = default;
 
 void SynthesisPanel::resized()
 {
     auto area = getLocalBounds();
-    auto upper = area.removeFromTop(282);
+    auto navigation = area.removeFromTop(27);
+    content->voice.setBounds(navigation.removeFromLeft(88).withHeight(23));
+    navigation.removeFromLeft(6);
+    content->layers.setBounds(navigation.removeFromLeft(88).withHeight(23));
+    auto layerArea = area;
+    auto banks = layerArea.removeFromTop(246);
+    const auto half = (banks.getWidth() - 12) / 2;
+    content->unisonA.setBounds(banks.removeFromLeft(half));
+    banks.removeFromLeft(12);
+    content->unisonB.setBounds(banks);
+    layerArea.removeFromTop(12);
+    content->sub.setBounds(layerArea.removeFromLeft(half));
+    layerArea.removeFromLeft(12);
+    content->noise.setBounds(layerArea);
+    auto upper = area.removeFromTop(255);
     const auto third = (upper.getWidth() - 24) / 3;
     content->a.setBounds(upper.removeFromLeft(third));
     upper.removeFromLeft(12);
@@ -563,6 +729,9 @@ void SynthesisPanel::setPreviewSampleRate(double rate) { content->filter.setPrev
 
 void SynthesisPanel::showAssignments(const ModulationSettings& settings)
 {
+    const auto snapshot = content->parameters.read();
+    content->a.setLayerCount(snapshot.unison[0].count);
+    content->b.setLayerCount(snapshot.unison[1].count);
     const auto indicate = [&](Module& module, ModDestination destination, float scale, const char* unit)
     {
         float range = 0.0f;
@@ -589,6 +758,7 @@ void SynthesisPanel::showAssignments(const ModulationSettings& settings)
 
 void SynthesisPanel::paint(juce::Graphics& g)
 {
+    if (content->showLayers) return;
     dark::print(g, content->representative, {15, getHeight() - 22, getWidth() - 30, 20}, 13, dark::theme::steel, true);
 }
 

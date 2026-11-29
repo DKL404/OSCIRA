@@ -22,9 +22,9 @@ class Oscillator
 public:
     static double tunedFrequency(double noteHz, const OscillatorSettings&) noexcept;
 
-    void start(double sampleRate, double noteHz, const OscillatorSettings&) noexcept;
+    void start(double sampleRate, double noteHz, const OscillatorSettings&, double initialPhase = 0.0) noexcept;
     void update(const OscillatorSettings&) noexcept;
-    float nextSample(double pitchMultiplier = 1.0, float pulseModulation = 0.0f) noexcept;
+    float nextSample(double pitchMultiplier = 1.0, float pulseModulation = 0.0f, bool audible = true) noexcept;
     float effectiveWidth() const noexcept { return lastWidth; }
     double baseIncrement() const noexcept { return increment.getCurrentValue(); }
 

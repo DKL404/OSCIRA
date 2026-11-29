@@ -5,6 +5,9 @@
 #include <cstring>
 #include <iostream>
 #include <stdexcept>
+#include "SynthVoice.h"
+#define NOMINMAX
+#include <Windows.h>
 
 namespace
 {
@@ -731,4 +734,163 @@ int profileExpandedProduction()
                                 "Expanded full-load fixture dropped monitoring data");
         }
     return passed ? 0 : 1;
+}
+
+
+// Production Windows timing fixture, run separately from the regression suite.
+int profileUnisonProduction(bool critical)
+{
+    struct Timing { double wall; unsigned long long cycles; int position; };
+    const std::array<int, 3> sizes {32, 64, 97};
+    auto run = [&](double rate, int count, int instances, int schedule, int blocks)
+    {
+        std::array<std::vector<Timing>, 3> callback;
+        std::array<std::vector<Timing>, 3> group;
+        std::vector<std::unique_ptr<Instance>> items;
+        for (int i = 0; i < instances; ++i)
+        {
+            auto item = std::make_unique<Instance>(rate, true, true, true);
+            expandedFixture(*item, 1);
+            selectSource(*item, 1);
+            native(*item, "lfo1.rate", 30);
+            native(*item, "lfo2.rate", 29);
+            native(*item, "filter.mode", 1);
+            native(*item, "filter.resonance", 6);
+            native(*item, "fx.delay.feedback", 82);
+            native(*item, "fx.reverb.decay", 10);
+            if (count > 1)
+            {
+                for (const auto* id : {"oscA.unisonBlend", "oscB.unisonBlend"})
+                    native(*item, id, 80);
+                for (const auto* id : {"oscA.unisonDetune", "oscB.unisonDetune"})
+                    native(*item, id, 35);
+                for (const auto* id : {"oscA.unisonSpread", "oscB.unisonSpread"})
+                    native(*item, id, 85);
+                native(*item, "sub.waveform", 2);
+                native(*item, "sub.level", 24);
+                native(*item, "noise.type", 1);
+                native(*item, "noise.level", 15);
+            }
+            item->audio.setSize(2, 97, false, false, true);
+            items.push_back(std::move(item));
+        }
+
+        const int warmup = 384;
+        double fullScalePeak = 0;
+        size_t observed = 0;
+        for (int block = -warmup; block < blocks; ++block)
+        {
+            const int blockKind = schedule == 3 ? (block + warmup) % 3 : schedule;
+            const auto samples = sizes[blockKind];
+            const int position = (block + warmup) % 2048;
+            if (position % 128 == 0)
+            {
+                const int activeCount = position % 1024 == 384 ? std::max(1, count - 2) : count;
+                const int wave = position % 1024 == 512 ? 2 : 1;
+                for (auto& item : items)
+                {
+                    native(*item, "oscA.unisonCount", static_cast<float>(activeCount));
+                    native(*item, "oscB.unisonCount", static_cast<float>(activeCount));
+                    expandedFixture(*item, wave);
+                }
+            }
+            double groupWall = 0.0;
+            unsigned long long groupCycles = 0;
+            for (auto& item : items)
+            {
+                item->audio.setSize(2, samples, false, false, true);
+                item->events(position, 1792);
+                unsigned long long before = 0, after = 0;
+                if (critical && !QueryThreadCycleTime(GetCurrentThread(), &before))
+                    throw std::runtime_error("Thread cycle accounting unavailable");
+                const auto start = Clock::now();
+                item->process();
+                const auto wall = elapsedUs(start);
+                if (critical && !QueryThreadCycleTime(GetCurrentThread(), &after))
+                    throw std::runtime_error("Thread cycle accounting unavailable");
+                groupWall += wall;
+                groupCycles += after - before;
+                if (block >= 0)
+                    callback[blockKind].push_back({wall, after - before, position});
+                const auto* l = item->audio.getReadPointer(0);
+                const auto* r = item->audio.getReadPointer(1);
+                for (int sample = 0; sample < samples; ++sample)
+                {
+                    if (!std::isfinite(l[sample]) || !std::isfinite(r[sample]))
+                        throw std::runtime_error("Non-finite feasibility output");
+                    fullScalePeak = std::max(fullScalePeak, static_cast<double>(std::max(std::abs(l[sample]), std::abs(r[sample]))));
+                }
+            }
+            if (block >= 0)
+                group[blockKind].push_back({groupWall, groupCycles, position});
+            if ((block + warmup) % 48 == 0)
+                juce::Timer::callPendingTimersSynchronously();
+            if ((block + warmup) % 48 == 47)
+                for (auto& item : items)
+                {
+                    std::array<oscira::AnalysisCapture::Frame, 256> frames;
+                    for (auto read = item->synth.analysisCapture().read(frames.data(), frames.size()); read != 0;
+                         read = item->synth.analysisCapture().read(frames.data(), frames.size()))
+                    {
+                        observed += read;
+                        for (size_t i = 0; i < read; ++i)
+                            requireLive(frames[i].channels == 1u || (count > 1 && frames[i].channels == 2u),
+                                        "Production selected tap returned the wrong layout");
+                    }
+                    oscira::FinalMeter::Summary meter;
+                    while (item->synth.finalOutputMeter().pop(meter)) {}
+                }
+        }
+
+        auto print = [&](const char* label, std::vector<Timing>& values, int samples)
+        {
+            std::sort(values.begin(), values.end(), [](auto a, auto b) { return a.wall < b.wall; });
+            const auto deadline = samples * 1000000.0 / rate;
+            std::vector<unsigned long long> cycles;
+            for (auto entry : values) cycles.push_back(entry.cycles);
+            std::sort(cycles.begin(), cycles.end());
+            auto misses = std::upper_bound(values.begin(), values.end(), deadline,
+                                          [](double limit, auto value) { return limit < value.wall; });
+            std::cout << (critical ? "critical" : "matrix") << ',' << rate << ',' << count << ',' << instances << ','
+                      << (schedule == 3 ? "variable" : "fixed") << ',' << samples << ',' << label << ',' << values.size()
+                      << ',' << deadline << ',' << values[values.size() / 2].wall << ',' << values[values.size() * 95 / 100].wall
+                      << ',' << values[values.size() * 99 / 100].wall << ',' << values.back().wall
+                      << ',' << std::distance(misses, values.end()) << ',' << cycles[cycles.size() * 99 / 100] << ','
+                      << values.back().cycles << ',' << fullScalePeak << std::endl;
+            for (auto it = misses; it != values.end() && critical; ++it)
+                std::cerr << "Critical miss: layers=" << count << " wall_us=" << it->wall << " cycles=" << it->cycles << " position=" << it->position << '\n';
+        };
+        for (size_t i = 0; i < sizes.size(); ++i)
+            if (!callback[i].empty())
+            {
+                print("callback", callback[i], sizes[i]);
+                if (instances != 1)
+                    print("serial-group", group[i], sizes[i]);
+            }
+        requireLive(observed != 0, "Production run did not capture any selected samples");
+        for (auto& item : items)
+            requireLive(item->synth.analysisCapture().droppedFrames() == 0 && item->synth.finalOutputMeter().dropped() == 0,
+                        "Production capture dropped frames or Final meter summaries");
+    };
+
+    std::cout << "# Oscillator bytes: " << sizeof(Oscillator) << " / Bank bytes: " << sizeof(UnisonBank)
+              << " / production voice bytes: " << sizeof(SynthVoice) << " / unison and auxiliary bytes per voice: "
+              << (2 * sizeof(UnisonBank) + sizeof(VoiceAuxiliary)) << " / processor shell bytes: " << sizeof(StratumProcessor) << '\n';
+    std::cout << "suite,rate,layers,instances,sequence,samples,scope,callbacks,deadline_us,median_us,p95_us,p99_us,max_us,misses,p99_thread_cycles,cycles_at_max_wall,peak\n";
+    if (critical)
+    {
+        run(192000, 1, 1, 0, 100000);
+        for (int count : {2, 4})
+            run(192000, count, 1, 0, 100000);
+        run(192000, 1, 1, 0, 100000);
+        run(192000, 2, 1, 0, 100000);
+        run(192000, 4, 1, 0, 100000);
+    }
+    else
+        for (double rate : {44100.0, 48000.0, 96000.0, 192000.0})
+            for (int instances : {1, 3})
+                for (int schedule : {0, 1, 2, 3})
+                    for (int count : {1, 2, 4})
+                        run(rate, count, instances, schedule, 2304);
+    return 0;
 }

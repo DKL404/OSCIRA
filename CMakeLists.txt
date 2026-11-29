@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(OSCIRA VERSION 0.7.0 LANGUAGES C CXX)
+project(OSCIRA VERSION 0.7.1 LANGUAGES C CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Oscira requires a Windows x64 toolchain.")
@@ -54,6 +54,7 @@ target_sources(STRATUM PRIVATE
     Source/AnalysisPanel.cpp
     Source/PluginProcessor.cpp
     Source/SynthVoice.cpp
+    Source/VoiceLayers.cpp
     Source/Envelope.cpp
     Source/Effects.cpp
     Source/EffectsTime.cpp
@@ -82,9 +83,10 @@ target_link_libraries(STRATUM PRIVATE
     juce::juce_recommended_warning_flags
 )
 
+
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(STRATUM_EngineTests Tests/EngineTests.cpp Tests/VoiceTests.cpp Tests/ModulationTests.cpp Tests/EffectsTests.cpp Tests/EditorTests.cpp Tests/AnalysisTests.cpp Tests/AnalysisPrototype.cpp Tests/LiveEditorTests.cpp Tests/TelemetryTests.cpp Tests/AdvancedMonitorTests.cpp Tests/NativeMonitorSelection.cpp Tests/ExpandedWaveTests.cpp)
+    add_executable(STRATUM_EngineTests Tests/EngineTests.cpp Tests/VoiceTests.cpp Tests/ModulationTests.cpp Tests/EffectsTests.cpp Tests/EditorTests.cpp Tests/AnalysisTests.cpp Tests/AnalysisPrototype.cpp Tests/LiveEditorTests.cpp Tests/TelemetryTests.cpp Tests/AdvancedMonitorTests.cpp Tests/NativeMonitorSelection.cpp Tests/ExpandedWaveTests.cpp Tests/VoiceLayerTests.cpp)
     target_compile_features(STRATUM_EngineTests PRIVATE cxx_std_17)
     target_include_directories(STRATUM_EngineTests PRIVATE Source $<TARGET_PROPERTY:STRATUM,INCLUDE_DIRECTORIES>)
     target_compile_definitions(STRATUM_EngineTests PRIVATE $<TARGET_PROPERTY:STRATUM,COMPILE_DEFINITIONS>)

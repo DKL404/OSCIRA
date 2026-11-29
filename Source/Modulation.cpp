@@ -156,12 +156,20 @@ void ModulatedSynthesiser::renderVoices(juce::AudioBuffer<float>& output, int st
         {
             std::fill_n(oscillatorScratch.data(), slice, 0.0f);
             block.oscillatorSum = oscillatorScratch.data();
+            if (stereoOscillator)
+            {
+                std::fill_n(oscillatorRightScratch.data(), slice, 0.0f);
+                block.oscillatorRight = oscillatorRightScratch.data();
+            }
             block.oscillatorSource = oscira::AnalysisCapture::source(oscillatorToken);
         }
         juce::Synthesiser::renderVoices(output, start, slice);
         if (oscillatorCapture != nullptr)
         {
-            oscillatorCapture->capture(oscillatorToken, oscillatorScratch.data(), nullptr, static_cast<size_t>(slice));
+            oscillatorCapture->capture(oscillatorToken, oscillatorScratch.data(),
+                                       block.oscillatorRight,
+                                       static_cast<size_t>(slice));
+            block.oscillatorRight = nullptr;
             block.oscillatorSum = nullptr;
         }
         start += slice;

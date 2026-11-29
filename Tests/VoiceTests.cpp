@@ -1,3 +1,4 @@
+#include "LayerStateFixture.h"
 #include "PluginProcessor.h"
 
 #include <cmath>
@@ -218,6 +219,7 @@ void testVoiceAndState()
             tree.removeChild(tree.getChildWithProperty("id", Parameters::id(oscillator, static_cast<Parameters::ExpandedControl>(i))), nullptr);
     for (size_t i = 0; i < ModulationSettings::routeCount; ++i)
         tree.removeChild(tree.getChildWithProperty("id", Parameters::expandedRouteId(i)), nullptr);
+    removeV071Parameters(tree);
     require(tree.getNumChildren() == 10, "Legacy test state should contain ten oscillator parameters");
     juce::AudioProcessor::copyXmlToBinary(*tree.createXml(), saved);
 

@@ -61,23 +61,49 @@ Use a C++17-capable MSVC x64 toolset, a Windows SDK, Git and CMake 3.22 or newer
 
 ```powershell
 Set-Location 'C:\Development\OSCIRA'
-cmake -S . -B build-v070-local -G 'Visual Studio 18 2026' -A x64
-cmake --build build-v070-local --config Release --target STRATUM_VST3 STRATUM_EngineTests --parallel
-ctest --test-dir build-v070-local -C Release --output-on-failure
+cmake -S . -B build-v071 -G 'Visual Studio 18 2026' -A x64
+cmake --build build-v071 --config Release --target STRATUM_VST3 STRATUM_EngineTests --parallel
+ctest --test-dir build-v071 -C Release --output-on-failure
 ```
 
 Use a fresh build directory to preserve accepted bundles. If the tools are outside PATH, invoke the CMake and CTest executables by their full paths. A local checkout of the exact pinned JUCE commit can be supplied with `-DFETCHCONTENT_SOURCE_DIR_JUCE=C:/Development/OSCIRA/Dependencies/JUCE`.
 
 ## Install in FL Studio
 
-1. Close FL Studio. Copy the complete `Oscira.vst3` directory from `build-v070-local/STRATUM_artefacts/Release/VST3/` to `C:/Program Files/Common Files/VST3/`. The accepted release is kept locally at `Backups/v0.7.0/Oscira.vst3`. Keep one installed bundle with these class IDs across scanned directories.
+1. Close FL Studio. Copy the complete `Oscira.vst3` directory from `build-v071/STRATUM_artefacts/Release/VST3/` to `C:/Program Files/Common Files/VST3/`. The accepted release is kept locally at `Backups/v0.7.0/Oscira.vst3`. Keep one installed bundle with these class IDs across scanned directories.
 2. Open **Options > Manage plugins**, enable **Verify plugins**, and scan. Add **Oscira** as an instrument and trigger notes from the Piano Roll.
 3. Before migrating a project, make a copy. Check playback, automation, macro and preset recall, then save under a new project name and reopen it. If the host cannot resolve the plug-in, record the FL Studio version, scanner result and bundle path.
 4. To roll back, close FL Studio, replace the installed bundle with the complete prior accepted bundle, rescan and open the pre-upgrade project copy. Do not change the saved rollback source. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for accepted versions and hashes.
+
+## v0.7.1 candidate on the feature branch
+
+v0.7.1 is a candidate awaiting product-owner review and manual FL Studio acceptance. v0.7.0 remains the accepted release. Build this branch in `build-v071`. Keep the accepted rollback bundle outside scan paths while testing the candidate.
+
+- **Voice** retains the oscillator waveform and shaping controls, filter and envelopes. **Layers** adds separate unison banks for A and B, a centred sub oscillator and centred White or Pink noise. The layer diagrams show configured detune and pan positions.
+- Unison supports all seven waveforms. PWM width is shared within a MIDI voice and each layer uses its own pitch and band-limiting step. An odd layer count shares the centre oscillator with the primary. Even counts use symmetric pairs and can mix in a dry primary at intermediate blend. Detune is symmetric, equal-power panning is centre-normalised, and the bank is averaged. Decorrelated layers can sound quieter than a single oscillator.
+- Detune, spread, blend and auxiliary levels smooth over 15 ms. Count changes keep matched layer phases and fade arrivals and retirements. Starting phase and randomisation affect new notes and layers. Count one uses the original oscillator renderer without unison shaping. MIDI polyphony remains eight notes.
+- The sub follows the played MIDI note independently of oscillator A. It offers Sine, Triangle and band-limited Square and restarts at a deterministic phase. Noise instances and note triggers use independent streams. A reopened noise-enabled preset reproduces its settings, with a fresh noise stream. Both sources enter the existing filter and amplitude envelope. Unison widens the voice before independent left and right filter states, with shared coefficient calculations. Mono hosts use the average of the lanes.
+- Live A/B taps report the level-adjusted, panned oscillator banks before the other generators, filter, envelopes and velocity. A centred oscillator is mono. A stereo oscillator uses L/R capture and resets analysis history when the channel layout changes. The other three signal sources and independent Final meter remain available.
+
+| Appended IDs | Native range | Default |
+| --- | --- | --- |
+| `oscA.unisonCount`, `oscB.unisonCount` | 1, 2, 3, 4 | 1 |
+| `oscA.unisonDetune`, `oscB.unisonDetune` | 0 to 50 cents | 12 |
+| `oscA.unisonSpread`, `oscB.unisonSpread` | 0 to 100% | 70% |
+| `oscA.unisonBlend`, `oscB.unisonBlend` | 0 to 100% | 100% |
+| `oscA.unisonPhase`, `oscB.unisonPhase` | 0 to 360 degrees | 0 |
+| `oscA.unisonRandom`, `oscB.unisonRandom` | 0 to 100% | 0% |
+| `sub.waveform` | Sine, Triangle, Square | Sine |
+| `sub.octave` | -2, -1, 0 | -1 |
+| `sub.level` | 0 to 100% | 0% |
+| `noise.type` | White, Pink | White |
+| `noise.level` | 0 to 100% | 0% |
+
+The candidate exposes 98 host parameters. It keeps the 81 v0.7.0 records and appends the 17 above in groups for A, B, Sub and Noise. Unison count maps to normalised values `0, 1/3, 2/3, 1` for counts `1, 2, 3, 4`. Higher counts require a backwards-compatible parameter strategy. Older patches load with one layer per oscillator and the sub and noise muted. Continuous targets are available to macros, with phase controls taking effect on new notes and layers. Matrix destinations are unchanged.
 
 ## Source layout and roadmap
 
 - `Source/PluginProcessor.*` and `Source/Parameters.*` handle the host and automation. `Source/SynthVoice.*`, `Source/Oscillator.*`, `Source/VoiceFilter.*`, `Source/Envelope.*`, `Source/Lfo.*`, `Source/Modulation.*` and `Source/Effects*` contain synthesis and effects logic.
 - The editor, analysis, telemetry and preset code live in `Source/`. Portable state and local preset I/O are in `Source/PatchState.*`. Automated regressions are in `Tests/`, and the Phase Cut vectors are in `Assets/Brand/`.
 
-v0.7.1 unison, sub oscillator and noise generator are proposals. A larger factory library, branded preset storage and any new preset format are future work. Current release and planning records are in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+A larger factory library, branded preset storage and any new preset format are future work. Current release and planning records are in [PROJECT_STATUS.md](PROJECT_STATUS.md).

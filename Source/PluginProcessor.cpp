@@ -8,9 +8,10 @@ StratumProcessor::StratumProcessor()
       parameters(*this)
 {
     ExpandedWaveRenderer::prepare();
+    const auto seed = static_cast<std::uint64_t>(juce::Random::getSystemRandom().nextInt64());
     for (size_t i = 0; i < voices.size(); ++i)
     {
-        voices[i] = new SynthVoice(settings, synthesiser.block, voiceTriggers, static_cast<int>(i));
+        voices[i] = new SynthVoice(settings, synthesiser.block, voiceTriggers, seed, static_cast<int>(i));
         synthesiser.addVoice(voices[i]);
     }
 
@@ -29,6 +30,8 @@ void StratumProcessor::prepareToPlay(double sampleRate, int)
     telemetry.reset(sampleRate);
     effects.prepare(sampleRate);
     synthesiser.engine.prepare(sampleRate);
+    for (auto* voice : voices)
+        voice->prepareLayers(sampleRate);
     synthesiser.setCurrentPlaybackSampleRate(sampleRate);
     synthesiser.allNotesOff(0, false);
 }
@@ -80,7 +83,17 @@ void StratumProcessor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiB
                              static_cast<size_t>(audio.getNumSamples()));
     };
     const bool oscillator = tap == oscira::MonitorSource::oscillatorA || tap == oscira::MonitorSource::oscillatorB;
-    synthesiser.monitorOscillator(oscillator ? capture.get() : nullptr, tapToken);
+    bool stereoTap = false;
+    if (oscillator && audio.getNumChannels() == 2)
+    {
+        const size_t index = tap == oscira::MonitorSource::oscillatorA ? 0 : 1;
+        const auto& unison = settings.unison[index];
+        stereoTap = unison.count > 1 && unison.blend > 0 && unison.spread > 0 && settings.oscillators[index].level > 0;
+        if (!stereoTap)
+            for (const auto* voice : voices)
+                stereoTap |= voice->stereoOscillator(index);
+    }
+    synthesiser.monitorOscillator(oscillator ? capture.get() : nullptr, tapToken, stereoTap);
     synthesiser.renderNextBlock(audio, midi, 0, audio.getNumSamples());
     if (reading != nullptr && synthesiser.block.observed())
     {

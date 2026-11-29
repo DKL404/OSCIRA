@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Oscillator.h"
+#include "VoiceLayers.h"
 #include "Envelope.h"
 #include "VoiceFilter.h"
 #include "Modulation.h"
@@ -15,6 +15,10 @@ public:
     enum ExpandedControl : size_t { expandedWave, pulseWidth, foldDrive, organBlend, expandedControlCount };
     static const char* id(size_t oscillator, ExpandedControl) noexcept;
     static const char* expandedRouteId(size_t route) noexcept;
+    enum UnisonControl : size_t { unisonCount, unisonDetune, unisonSpread, unisonBlend, unisonPhase, unisonRandom, unisonControlCount };
+    enum LayerControl : size_t { subWaveform, subOctave, subLevel, noiseType, noiseLevel, layerControlCount };
+    static const char* id(size_t oscillator, UnisonControl) noexcept;
+    static const char* id(LayerControl) noexcept;
     enum VoiceControl : size_t
     {
         filterMode, cutoff, resonance, filterDepth,
@@ -37,6 +41,8 @@ public:
     struct Snapshot
     {
         std::array<OscillatorSettings, oscillatorCount> oscillators;
+        std::array<UnisonSettings, oscillatorCount> unison;
+        AuxiliarySettings auxiliary;
         FilterSettings filter;
         EnvelopeSettings amplitude, modulation;
         ModulationSettings matrix;
@@ -62,6 +68,8 @@ private:
     std::array<std::array<const std::atomic<float>*, controlCount>, oscillatorCount> values {};
     std::array<std::array<const std::atomic<float>*, expandedControlCount>, oscillatorCount> expandedValues {};
     std::array<const std::atomic<float>*, ModulationSettings::routeCount> expandedDestinations {};
+    std::array<std::array<const std::atomic<float>*, unisonControlCount>, oscillatorCount> unisonValues {};
+    std::array<const std::atomic<float>*, layerControlCount> layerValues {};
     std::array<const std::atomic<float>*, voiceControlCount> voiceValues {};
     std::array<const std::atomic<float>*, effectControlCount> effectValues {};
     std::array<std::array<const std::atomic<float>*, lfoControlCount>, ModulationSettings::lfoCount> lfoValues {};

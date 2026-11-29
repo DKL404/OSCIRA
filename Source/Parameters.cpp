@@ -22,6 +22,11 @@ constexpr const char* expandedIds[Parameters::oscillatorCount][Parameters::expan
 constexpr const char* expandedRouteIds[ModulationSettings::routeCount] {
     "route1.expandedDestination", "route2.expandedDestination", "route3.expandedDestination", "route4.expandedDestination"
 };
+constexpr const char* unisonIds[2][Parameters::unisonControlCount] {
+    {"oscA.unisonCount", "oscA.unisonDetune", "oscA.unisonSpread", "oscA.unisonBlend", "oscA.unisonPhase", "oscA.unisonRandom"},
+    {"oscB.unisonCount", "oscB.unisonDetune", "oscB.unisonSpread", "oscB.unisonBlend", "oscB.unisonPhase", "oscB.unisonRandom"}
+};
+constexpr const char* layerIds[] {"sub.waveform", "sub.octave", "sub.level", "noise.type", "noise.level"};
 constexpr const char* voiceIds[Parameters::voiceControlCount] {
     "filter.mode", "filter.cutoff", "filter.resonance", "filter.depth",
     "ampEnv.attack", "ampEnv.decay", "ampEnv.sustain", "ampEnv.release",
@@ -64,6 +69,9 @@ Parameters::Parameters(juce::AudioProcessor& processor)
     cache(lfoValues, lfoIds);
     cache(routeValues, routeIds);
     cache(expandedValues, expandedIds);
+    cache(unisonValues, unisonIds);
+    for (size_t i = 0; i < layerValues.size(); ++i)
+        layerValues[i] = state.getRawParameterValue(layerIds[i]);
     for (size_t i = 0; i < expandedDestinations.size(); ++i)
         expandedDestinations[i] = state.getRawParameterValue(expandedRouteIds[i]);
     for (size_t i = 0; i < effectValues.size(); ++i)
@@ -76,6 +84,8 @@ const char* Parameters::id(size_t oscillator, Control control) noexcept
 }
 
 const char* Parameters::id(size_t oscillator, ExpandedControl control) noexcept { return expandedIds[oscillator][control]; }
+const char* Parameters::id(size_t oscillator, UnisonControl control) noexcept { return unisonIds[oscillator][control]; }
+const char* Parameters::id(LayerControl control) noexcept { return layerIds[control]; }
 const char* Parameters::expandedRouteId(size_t route) noexcept { return expandedRouteIds[route]; }
 
 const char* Parameters::id(VoiceControl control) noexcept
@@ -149,12 +159,27 @@ void Parameters::restore(juce::ValueTree restored)
             addDefault(parameterId);
     for (const auto* parameterId : expandedRouteIds)
         addDefault(parameterId);
+    for (const auto& oscillator : unisonIds)
+        for (const auto* parameterId : oscillator)
+            addDefault(parameterId);
+    for (const auto* parameterId : layerIds)
+        addDefault(parameterId);
     state.replaceState(restored);
 }
 
 Parameters::Snapshot Parameters::read() const noexcept
 {
     Snapshot snapshot;
+    for (size_t i = 0; i < oscillatorCount; ++i)
+    {
+        const auto load = [&](UnisonControl control) { return unisonValues[i][control]->load(std::memory_order_relaxed); };
+        snapshot.unison[i] = {static_cast<int>(load(unisonCount)), load(unisonDetune), load(unisonSpread) * 0.01f,
+                              load(unisonBlend) * 0.01f, load(unisonPhase) / 360.0f, load(unisonRandom) * 0.01f};
+    }
+    const auto layer = [&](LayerControl control) { return layerValues[control]->load(std::memory_order_relaxed); };
+    constexpr Waveform subWaves[] {Waveform::sine, Waveform::triangle, Waveform::square};
+    snapshot.auxiliary = {subWaves[static_cast<size_t>(layer(subWaveform))], static_cast<int>(layer(subOctave)),
+                          layer(subLevel) * 0.01f, layer(noiseType) != 0.0f, layer(noiseLevel) * 0.01f};
 
     for (size_t i = 0; i < snapshot.oscillators.size(); ++i)
     {
@@ -367,6 +392,32 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createLayout()
         layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID {expandedRouteId(i), 5},
             "Route " + juce::String(i + 1) + " Expanded Destination",
             juce::StringArray {"Legacy", "Oscillator A Pulse Width", "Oscillator B Pulse Width"}, 0));
+
+    const auto layerValue = [&](const juce::ParameterID& parameterId, const juce::String& name, float max,
+                                float value, const juce::String& unit)
+    {
+        layout.add(std::make_unique<juce::AudioParameterFloat>(parameterId, name,
+            juce::NormalisableRange<float> {0, max, 0.01f}, value, juce::AudioParameterFloatAttributes().withLabel(unit)));
+    };
+    for (size_t i = 0; i < oscillatorCount; ++i)
+    {
+        const juce::String prefix = i == 0 ? "Oscillator A " : "Oscillator B ";
+        const auto parameterId = [i](UnisonControl control) { return juce::ParameterID {id(i, control), 6}; };
+        layout.add(std::make_unique<DiscreteParameter>(parameterId(unisonCount), prefix + "Unison Layers",
+                                                       1, UnisonBank::maximumLayers, 1));
+        layerValue(parameterId(unisonDetune), prefix + "Unison Detune", 50, 12, "cents");
+        layerValue(parameterId(unisonSpread), prefix + "Unison Spread", 100, 70, "%");
+        layerValue(parameterId(unisonBlend), prefix + "Unison Blend", 100, 100, "%");
+        layerValue(parameterId(unisonPhase), prefix + "Unison Starting Phase", 360, 0, "deg");
+        layerValue(parameterId(unisonRandom), prefix + "Unison Phase Randomisation", 100, 0, "%");
+    }
+    layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID {id(subWaveform), 6}, "Sub Waveform",
+               juce::StringArray {"Sine", "Triangle", "Square"}, 0),
+               std::make_unique<DiscreteParameter>(juce::ParameterID {id(subOctave), 6}, "Sub Octave", -2, 0, -1));
+    layerValue({id(subLevel), 6}, "Sub Level", 100, 0, "%");
+    layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID {id(noiseType), 6}, "Noise Type",
+               juce::StringArray {"White", "Pink"}, 0));
+    layerValue({id(noiseLevel), 6}, "Noise Level", 100, 0, "%");
 
     return layout;
 }

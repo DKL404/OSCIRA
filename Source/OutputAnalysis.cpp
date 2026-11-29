@@ -111,7 +111,7 @@ void OutputAnalysis::consume(const AnalysisCapture::Frame* frames, std::size_t c
             || frame.sequence != nextSequence || frame.sampleRate != rate)
         {
             const auto newSession = frame.stream != stream || frame.session != session;
-            if (newSession) overload = 0;
+            if (newSession || frame.channels != channels) overload = 0;
             gap = !newSession && frame.channels == channels && frame.sampleRate == rate;
             stream = frame.stream;
             session = frame.session;

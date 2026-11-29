@@ -38,9 +38,9 @@ double Oscillator::tunedFrequency(double noteHz, const OscillatorSettings& setti
     return noteHz * pitchRatio(settings);
 }
 
-void Oscillator::start(double sampleRate, double noteHz, const OscillatorSettings& settings) noexcept
+void Oscillator::start(double sampleRate, double noteHz, const OscillatorSettings& settings, double initialPhase) noexcept
 {
-    phase = 0.0;
+    phase = initialPhase - std::floor(initialPhase);
     baseHzPerSample = noteHz / sampleRate;
     increment.reset(sampleRate, 0.015);
     level.reset(sampleRate, 0.015);
@@ -105,10 +105,11 @@ void Oscillator::update(const OscillatorSettings& settings) noexcept
     }
 }
 
-float Oscillator::nextSample(double pitchMultiplier, float pulseModulation) noexcept
+float Oscillator::nextSample(double pitchMultiplier, float pulseModulation, bool audible) noexcept
 {
     const auto step = increment.getNextValue() * pitchMultiplier;
-    const auto gain = level.getNextValue();
+    const auto actualGain = level.getNextValue();
+    const auto gain = audible ? actualGain : 0.0f;
     // Fade an oscillator out as its fundamental approaches Nyquist.
     const auto nyquistGain = juce::jlimit(0.0, 1.0, (0.5 - step) / 0.05);
     float sample = 0.0f;

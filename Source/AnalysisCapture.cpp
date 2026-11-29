@@ -18,6 +18,7 @@ void AnalysisCapture::resetStream(double sampleRate) noexcept
     rate = sampleRate;
     ++stream;
     sequence = 0;
+    layoutChannels = 0;
     for (auto& clip : latestClip) clip.store(0, std::memory_order_relaxed);
     prepared.store(sampleRate > 0 ? 1u : 0u, std::memory_order_release);
     generation.store(stream, std::memory_order_release);
@@ -37,6 +38,14 @@ void AnalysisCapture::capture(std::uint64_t session, const float* left, const fl
     const auto consumed = readPosition.load(std::memory_order_acquire);
     const auto retained = std::min(count, capacity - static_cast<std::size_t>(start - consumed));
     const auto channels = right == nullptr ? 1u : 2u;
+    if (layoutSession == session && layoutChannels != 0 && layoutChannels != channels)
+    {
+        ++stream;
+        for (auto& clip : latestClip) clip.store(0, std::memory_order_relaxed);
+        generation.store(stream, std::memory_order_release);
+    }
+    layoutSession = session;
+    layoutChannels = channels;
     unsigned clips = 0;
     for (std::size_t i = 0; i < retained; ++i)
         frames[(start + i) % capacity] = { left[i], right == nullptr ? 0.0f : right[i],

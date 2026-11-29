@@ -63,13 +63,31 @@ private:
     friend class ModulationEngine;
     friend class ModulatedSynthesiser;
     float* oscillatorSum = nullptr;
+    float* oscillatorRight = nullptr;
     oscira::MonitorSource oscillatorSource = oscira::MonitorSource::off;
 
 public:
+    void observeStereoOscillators(int sample, const std::array<float, 2>& a,
+                                  const std::array<float, 2>& b) const noexcept
+    {
+        if (oscillatorSum == nullptr) return;
+        const auto& selected = oscillatorSource == oscira::MonitorSource::oscillatorA ? a : b;
+        if (oscillatorRight != nullptr)
+        {
+            oscillatorSum[sample - start] += selected[0];
+            oscillatorRight[sample - start] += selected[1];
+        }
+        else
+            oscillatorSum[sample - start] += 0.5f * (selected[0] + selected[1]);
+    }
     void observeOscillators(int sample, float a, float b) const noexcept
     {
         if (oscillatorSum != nullptr)
-            oscillatorSum[sample - start] += oscillatorSource == oscira::MonitorSource::oscillatorA ? a : b;
+        {
+            const auto value = oscillatorSource == oscira::MonitorSource::oscillatorA ? a : b;
+            oscillatorSum[sample - start] += value;
+            if (oscillatorRight != nullptr) oscillatorRight[sample - start] += value;
+        }
     }
 
 private:
@@ -106,16 +124,19 @@ class ModulatedSynthesiser final : public juce::Synthesiser
 public:
     ModulationEngine engine;
     ModulationBlock block;
-    void monitorOscillator(oscira::AnalysisCapture* capture, std::uint64_t token) noexcept
+    void monitorOscillator(oscira::AnalysisCapture* capture, std::uint64_t token, bool stereo) noexcept
     {
         oscillatorCapture = capture;
         oscillatorToken = token;
+        stereoOscillator = stereo;
     }
 
 private:
     oscira::AnalysisCapture* oscillatorCapture = nullptr;
     std::uint64_t oscillatorToken = 0;
+    bool stereoOscillator = false;
     std::array<float, ModulationBlock::capacity> oscillatorScratch {};
+    std::array<float, ModulationBlock::capacity> oscillatorRightScratch {};
     using juce::Synthesiser::renderVoices;
     void renderVoices(juce::AudioBuffer<float>&, int start, int count) override;
 };

@@ -1,3 +1,4 @@
+#include "LayerStateFixture.h"
 #include "PluginProcessor.h"
 #include "ModulationPanel.h"
 
@@ -303,6 +304,7 @@ void testStateAndMigration()
             legacy.removeChild(legacy.getChildWithProperty("id", Parameters::id(oscillator, static_cast<Parameters::ExpandedControl>(i))), nullptr);
     for (size_t i = 0; i < ModulationSettings::routeCount; ++i)
         legacy.removeChild(legacy.getChildWithProperty("id", Parameters::expandedRouteId(i)), nullptr);
+    removeV071Parameters(legacy);
     require(legacy.getNumChildren() == 22, "v0.3 fixture should have 22 parameters");
     juce::AudioProcessor::copyXmlToBinary(*legacy.createXml(), saved);
     StratumProcessor fresh;
