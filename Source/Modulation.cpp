@@ -16,7 +16,8 @@ ModulationValues ModulationFrame::evaluate(float amplitudeEnvelope, float filter
     return { juce::jlimit(-8.0f, 8.0f, sum(ModDestination::cutoff) * 4.0f),
              juce::jlimit(-24.0f, 24.0f, sum(ModDestination::oscillatorAPitch) * 12.0f),
              juce::jlimit(-24.0f, 24.0f, sum(ModDestination::oscillatorBPitch) * 12.0f),
-             juce::jlimit(0.0f, 2.0f, 1.0f + sum(ModDestination::amplitude)) };
+             juce::jlimit(0.0f, 2.0f, 1.0f + sum(ModDestination::amplitude)),
+             {sum(ModDestination::oscillatorAPulse) * 0.45f, sum(ModDestination::oscillatorBPulse) * 0.45f} };
 }
 
 const ModulationFrame& ModulationBlock::at(int sample) const noexcept
@@ -132,11 +133,11 @@ void ModulationEngine::render(ModulationBlock& block, int start, int count) noex
 
     for (int sample = (Lfo::interval - phase) % Lfo::interval; sample < count; sample += Lfo::interval)
     {
-        auto* reading = block.pending != nullptr && block.lastSample - sample < Lfo::interval ? block.pending : nullptr;
+        auto* reading = block.pending != nullptr && block.lastSample - (start + sample) < Lfo::interval ? block.pending : nullptr;
         if (reading != nullptr)
         {
-            block.sampleToObserve = sample;
-            reading->sample += static_cast<std::uint64_t>(sample);
+            block.sampleToObserve = start + sample;
+            reading->sample += static_cast<std::uint64_t>(start + sample);
         }
         currentFrame = tick(reading);
         block.frames[index++] = currentFrame;

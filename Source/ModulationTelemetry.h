@@ -37,6 +37,7 @@ struct VoiceReading
     float matrixGain = 1, velocityGain = 0;
     EnvelopeReading amp, filterEnvelope;
     FilterReading filter;
+    std::array<float, 2> pulseWidth {-1, -1};
 };
 
 struct RouteReading

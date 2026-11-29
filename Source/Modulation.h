@@ -4,7 +4,7 @@
 #include "AnalysisCapture.h"
 
 enum class ModSource { off, lfo1, lfo2, amplitudeEnvelope, filterEnvelope, count };
-enum class ModDestination { off, cutoff, oscillatorAPitch, oscillatorBPitch, amplitude, count };
+enum class ModDestination { off, cutoff, oscillatorAPitch, oscillatorBPitch, amplitude, oscillatorAPulse, oscillatorBPulse, count };
 
 struct ModRoute
 {
@@ -27,6 +27,7 @@ struct ModulationValues
     float pitchA = 0.0f;
     float pitchB = 0.0f;
     float gain = 1.0f;
+    std::array<float, 2> pulse {};
 };
 
 class ModulationFrame

@@ -7,6 +7,7 @@ StratumProcessor::StratumProcessor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       parameters(*this)
 {
+    ExpandedWaveRenderer::prepare();
     for (size_t i = 0; i < voices.size(); ++i)
     {
         voices[i] = new SynthVoice(settings, synthesiser.block, voiceTriggers, static_cast<int>(i));

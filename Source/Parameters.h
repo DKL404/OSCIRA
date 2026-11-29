@@ -12,6 +12,9 @@ class Parameters
 public:
     static constexpr size_t oscillatorCount = 2;
     enum Control : size_t { waveform, octave, semitone, fine, level, controlCount };
+    enum ExpandedControl : size_t { expandedWave, pulseWidth, foldDrive, organBlend, expandedControlCount };
+    static const char* id(size_t oscillator, ExpandedControl) noexcept;
+    static const char* expandedRouteId(size_t route) noexcept;
     enum VoiceControl : size_t
     {
         filterMode, cutoff, resonance, filterDepth,
@@ -57,6 +60,8 @@ public:
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     std::array<std::array<const std::atomic<float>*, controlCount>, oscillatorCount> values {};
+    std::array<std::array<const std::atomic<float>*, expandedControlCount>, oscillatorCount> expandedValues {};
+    std::array<const std::atomic<float>*, ModulationSettings::routeCount> expandedDestinations {};
     std::array<const std::atomic<float>*, voiceControlCount> voiceValues {};
     std::array<const std::atomic<float>*, effectControlCount> effectValues {};
     std::array<std::array<const std::atomic<float>*, lfoControlCount>, ModulationSettings::lfoCount> lfoValues {};

@@ -46,6 +46,21 @@ void Oscillator::start(double sampleRate, double noteHz, const OscillatorSetting
     level.reset(sampleRate, 0.015);
     increment.setCurrentAndTargetValue(baseHzPerSample * pitchRatio(settings));
     level.setCurrentAndTargetValue(settings.level);
+    selection = settings.expanded;
+    blendRemaining = 0;
+    blendSamples = static_cast<int>(std::floor(sampleRate * 0.01));
+    for (size_t i = 0; i < expandedMix.size(); ++i)
+    {
+        expandedMix[i].reset(sampleRate, 0.01);
+        expandedMix[i].setCurrentAndTargetValue(i == static_cast<size_t>(settings.expanded) ? 1.0f : 0.0f);
+    }
+    width.reset(sampleRate, 0.015);
+    fold.reset(sampleRate, 0.015);
+    organ.reset(sampleRate, 0.015);
+    width.setCurrentAndTargetValue(settings.width);
+    fold.setCurrentAndTargetValue(settings.fold);
+    organ.setCurrentAndTargetValue(settings.organ);
+    lastWidth = settings.width;
 
     for (size_t i = 0; i < waveformMix.size(); ++i)
     {
@@ -58,12 +73,39 @@ void Oscillator::update(const OscillatorSettings& settings) noexcept
 {
     increment.setTargetValue(baseHzPerSample * pitchRatio(settings));
     level.setTargetValue(settings.level);
+    const bool parked = selection != ExpandedWave::legacy && blendRemaining == 0;
+    const bool startingExpansion = selection == ExpandedWave::legacy && blendRemaining == 0
+                                   && settings.expanded != ExpandedWave::legacy;
+    if (settings.expanded != selection)
+    {
+        selection = settings.expanded;
+        blendRemaining = blendSamples;
+    }
+    for (size_t i = 0; i < expandedMix.size(); ++i)
+        expandedMix[i].setTargetValue(i == static_cast<size_t>(settings.expanded) ? 1.0f : 0.0f);
+    if (startingExpansion || (selection == ExpandedWave::legacy && blendRemaining == 0))
+    {
+        width.setCurrentAndTargetValue(settings.width);
+        fold.setCurrentAndTargetValue(settings.fold);
+        organ.setCurrentAndTargetValue(settings.organ);
+        lastWidth = settings.width;
+    }
+    else
+    {
+        width.setTargetValue(settings.width);
+        fold.setTargetValue(settings.fold);
+        organ.setTargetValue(settings.organ);
+    }
 
     for (size_t i = 0; i < waveformMix.size(); ++i)
-        waveformMix[i].setTargetValue(i == static_cast<size_t>(settings.waveform) ? 1.0f : 0.0f);
+    {
+        const auto target = i == static_cast<size_t>(settings.waveform) ? 1.0f : 0.0f;
+        if (parked) waveformMix[i].setCurrentAndTargetValue(target);
+        else waveformMix[i].setTargetValue(target);
+    }
 }
 
-float Oscillator::nextSample(double pitchMultiplier) noexcept
+float Oscillator::nextSample(double pitchMultiplier, float pulseModulation) noexcept
 {
     const auto step = increment.getNextValue() * pitchMultiplier;
     const auto gain = level.getNextValue();
@@ -71,13 +113,48 @@ float Oscillator::nextSample(double pitchMultiplier) noexcept
     const auto nyquistGain = juce::jlimit(0.0, 1.0, (0.5 - step) / 0.05);
     float sample = 0.0f;
 
-    for (size_t i = 0; i < waveformMix.size(); ++i)
-    {
-        const auto weight = waveformMix[i].getNextValue();
-        if (weight > 0.0f && gain > 0.0f && nyquistGain > 0.0)
-            sample += weight * render(static_cast<Waveform>(i), step);
-    }
+    const bool crossfading = blendRemaining != 0;
+    const auto legacyWeight = crossfading ? expandedMix[0].getNextValue() : selection == ExpandedWave::legacy ? 1.0f : 0.0f;
+    if (legacyWeight > 0)
+        for (size_t i = 0; i < waveformMix.size(); ++i)
+        {
+            const auto weight = waveformMix[i].getNextValue();
+            if (weight > 0.0f && gain > 0.0f && nyquistGain > 0.0)
+                sample += weight * render(static_cast<Waveform>(i), step);
+        }
 
+    if (crossfading || selection != ExpandedWave::legacy)
+    {
+        if (legacyWeight != 1.0f) sample *= legacyWeight;
+        const auto pulse = juce::jlimit(0.05f, 0.95f, width.getNextValue() + pulseModulation);
+        const auto foldAmount = fold.getNextValue();
+        const auto organAmount = organ.getNextValue();
+        const auto edgeStep = step - static_cast<double>(pulse - lastWidth);
+        lastWidth = pulse;
+        const auto expandedSample = [&](ExpandedWave wave)
+        {
+            if (wave == ExpandedWave::pulse)
+                return ExpandedWaveRenderer::pulse(pulsePlan, phase, step, pulse, edgeStep);
+            const auto isFolded = wave == ExpandedWave::foldedSine;
+            auto& plan = plans[isFolded ? 0u : 1u];
+            const auto shape = isFolded ? foldAmount : organAmount;
+            if (plan.step != step || plan.shape != shape)
+                ExpandedWaveRenderer::plan(plan, wave, step, shape);
+            return ExpandedWaveRenderer::play(plan, phase);
+        };
+        if (crossfading)
+        {
+            for (size_t i = 1; i < expandedMix.size(); ++i)
+            {
+                const auto weight = expandedMix[i].getNextValue();
+                if (weight > 0.0f && gain > 0.0f && nyquistGain > 0.0)
+                    sample += weight * expandedSample(static_cast<ExpandedWave>(i));
+            }
+            --blendRemaining;
+        }
+        else if (gain > 0.0f && nyquistGain > 0.0)
+            sample = expandedSample(selection);
+    }
     phase += step;
     if (phase >= 1.0)
         phase -= phase < 2.0 ? 1.0 : std::floor(phase);

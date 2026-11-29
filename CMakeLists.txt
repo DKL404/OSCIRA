@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(OSCIRA VERSION 0.6.4 LANGUAGES C CXX)
+project(OSCIRA VERSION 0.7.0 LANGUAGES C CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Oscira requires a Windows x64 toolchain.")
@@ -64,6 +64,7 @@ target_sources(STRATUM PRIVATE
     Source/ModulationPanel.cpp
     Source/VoiceFilter.cpp
     Source/Oscillator.cpp
+    Source/ExpandedWave.cpp
     Source/Parameters.cpp
     Source/PluginEditor.cpp
 )

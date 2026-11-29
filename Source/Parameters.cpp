@@ -15,6 +15,13 @@ constexpr const char* ids[Parameters::oscillatorCount][Parameters::controlCount]
     { "oscA.waveform", "oscA.octave", "oscA.semitone", "oscA.fine", "oscA.level" },
     { "oscB.waveform", "oscB.octave", "oscB.semitone", "oscB.fine", "oscB.level" }
 };
+constexpr const char* expandedIds[Parameters::oscillatorCount][Parameters::expandedControlCount] {
+    {"oscA.expandedWave", "oscA.pulseWidth", "oscA.foldDrive", "oscA.organBlend"},
+    {"oscB.expandedWave", "oscB.pulseWidth", "oscB.foldDrive", "oscB.organBlend"}
+};
+constexpr const char* expandedRouteIds[ModulationSettings::routeCount] {
+    "route1.expandedDestination", "route2.expandedDestination", "route3.expandedDestination", "route4.expandedDestination"
+};
 constexpr const char* voiceIds[Parameters::voiceControlCount] {
     "filter.mode", "filter.cutoff", "filter.resonance", "filter.depth",
     "ampEnv.attack", "ampEnv.decay", "ampEnv.sustain", "ampEnv.release",
@@ -56,6 +63,9 @@ Parameters::Parameters(juce::AudioProcessor& processor)
     };
     cache(lfoValues, lfoIds);
     cache(routeValues, routeIds);
+    cache(expandedValues, expandedIds);
+    for (size_t i = 0; i < expandedDestinations.size(); ++i)
+        expandedDestinations[i] = state.getRawParameterValue(expandedRouteIds[i]);
     for (size_t i = 0; i < effectValues.size(); ++i)
         effectValues[i] = state.getRawParameterValue(effectIds[i]);
 }
@@ -64,6 +74,9 @@ const char* Parameters::id(size_t oscillator, Control control) noexcept
 {
     return ids[oscillator][control];
 }
+
+const char* Parameters::id(size_t oscillator, ExpandedControl control) noexcept { return expandedIds[oscillator][control]; }
+const char* Parameters::expandedRouteId(size_t route) noexcept { return expandedRouteIds[route]; }
 
 const char* Parameters::id(VoiceControl control) noexcept
 {
@@ -131,6 +144,11 @@ void Parameters::restore(juce::ValueTree restored)
     for (const auto* parameterId : effectIds)
         addDefault(parameterId);
 
+    for (const auto& oscillator : expandedIds)
+        for (const auto* parameterId : oscillator)
+            addDefault(parameterId);
+    for (const auto* parameterId : expandedRouteIds)
+        addDefault(parameterId);
     state.replaceState(restored);
 }
 
@@ -141,12 +159,15 @@ Parameters::Snapshot Parameters::read() const noexcept
     for (size_t i = 0; i < snapshot.oscillators.size(); ++i)
     {
         const auto& raw = values[i];
+        const auto expanded = [&](ExpandedControl control) { return expandedValues[i][control]->load(std::memory_order_relaxed); };
         snapshot.oscillators[i] = {
             static_cast<Waveform>(static_cast<int>(raw[waveform]->load(std::memory_order_relaxed))),
             raw[octave]->load(std::memory_order_relaxed),
             raw[semitone]->load(std::memory_order_relaxed),
             raw[fine]->load(std::memory_order_relaxed),
-            raw[level]->load(std::memory_order_relaxed) * 0.01f
+            raw[level]->load(std::memory_order_relaxed) * 0.01f,
+            static_cast<ExpandedWave>(static_cast<int>(expanded(expandedWave))),
+            expanded(pulseWidth) * 0.01f, expanded(foldDrive), expanded(organBlend) * 0.01f
         };
     }
 
@@ -175,10 +196,15 @@ Parameters::Snapshot Parameters::read() const noexcept
     for (size_t i = 0; i < routeValues.size(); ++i)
     {
         const auto& route = routeValues[i];
+        const auto overrideIndex = static_cast<int>(expandedDestinations[i]->load(std::memory_order_relaxed));
+        auto destination = static_cast<ModDestination>(static_cast<int>(raw(route, routeDestination)));
+        if (overrideIndex == 1 || overrideIndex == 2)
+            destination = overrideIndex == 1 ? ModDestination::oscillatorAPulse : ModDestination::oscillatorBPulse;
+        const auto pulseRoute = (overrideIndex == 1 || overrideIndex == 2) && snapshot.oscillators[static_cast<size_t>(overrideIndex - 1)].expanded != ExpandedWave::pulse;
         snapshot.matrix.routes[i] = {
             static_cast<ModSource>(static_cast<int>(raw(route, routeSource))),
-            static_cast<ModDestination>(static_cast<int>(raw(route, routeDestination))),
-            raw(route, routeAmount) * 0.01f
+            destination,
+            pulseRoute ? 0.0f : raw(route, routeAmount) * 0.01f
         };
     }
     snapshot.effects = readEffects();
@@ -323,5 +349,24 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createLayout()
     effectValue(reverbDamping, "Reverb Damping", percentage, 50.0f, "%");
     effectValue(reverbWidth, "Reverb Width", percentage, 80.0f, "%");
     effectValue(reverbMix, "Reverb Mix", percentage, 25.0f, "%");
+    for (size_t i = 0; i < oscillatorCount; ++i)
+    {
+        const juce::String prefix = i == 0 ? "Oscillator A " : "Oscillator B ";
+        const auto added = [i](ExpandedControl control) { return juce::ParameterID {id(i, control), 5}; };
+        layout.add(
+            std::make_unique<juce::AudioParameterChoice>(added(expandedWave), prefix + "Expanded Waveform",
+                juce::StringArray {"Legacy", "Pulse", "Folded Sine", "Additive Organ"}, 0),
+            std::make_unique<juce::AudioParameterFloat>(added(pulseWidth), prefix + "Pulse Width",
+                juce::NormalisableRange<float> {5, 95, 0.01f}, 50.0f, juce::AudioParameterFloatAttributes().withLabel("%")),
+            std::make_unique<juce::AudioParameterFloat>(added(foldDrive), prefix + "Fold Drive",
+                juce::NormalisableRange<float> {1, 4, 0.001f}, 1.0f, juce::AudioParameterFloatAttributes().withLabel("x")),
+            std::make_unique<juce::AudioParameterFloat>(added(organBlend), prefix + "Organ Blend",
+                juce::NormalisableRange<float> {0, 100, 0.01f}, 0.0f, juce::AudioParameterFloatAttributes().withLabel("%")));
+    }
+    for (size_t i = 0; i < ModulationSettings::routeCount; ++i)
+        layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID {expandedRouteId(i), 5},
+            "Route " + juce::String(i + 1) + " Expanded Destination",
+            juce::StringArray {"Legacy", "Oscillator A Pulse Width", "Oscillator B Pulse Width"}, 0));
+
     return layout;
 }

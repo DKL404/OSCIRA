@@ -46,7 +46,8 @@ void SynthVoice::updateSettings(const Parameters::Snapshot& previous) noexcept
         const auto& a = settings.oscillators[i];
         const auto& b = previous.oscillators[i];
         if (a.waveform != b.waveform || a.octave != b.octave || a.semitone != b.semitone
-            || a.fineCents != b.fineCents || a.level != b.level)
+            || a.fineCents != b.fineCents || a.level != b.level || a.expanded != b.expanded
+            || a.width != b.width || a.fold != b.fold || a.organ != b.organ)
             oscillators[i].update(a);
     }
 
@@ -88,6 +89,17 @@ void SynthVoice::updateModulation(const ModulationValues& next) noexcept
         cutoffModulation.setTargetValue(next.cutoffOctaves);
         gainModulation.setTargetValue(next.gain);
     }
+    for (size_t i = 0; i < pulseModulation.size(); ++i)
+    {
+        const auto applied = settings.oscillators[i].expanded == ExpandedWave::pulse ? next.pulse[i] : 0.0f;
+        if (firstModulationSample)
+        {
+            pulseModulation[i].reset(Lfo::interval);
+            pulseModulation[i].setCurrentAndTargetValue(applied);
+        }
+        else
+            pulseModulation[i].setTargetValue(applied);
+    }
     firstModulationSample = false;
     lastModulation = next;
 }
@@ -104,8 +116,8 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& output, int startSamp
         if (firstModulationSample || modulationBlock.isTick(sample))
             updateModulation(modulationBlock.at(sample).evaluate(amplitudeEnvelope, filterEnvelope));
 
-        const auto a = oscillators[0].nextSample(pitchRatios[0].getNextValue());
-        const auto b = oscillators[1].nextSample(pitchRatios[1].getNextValue());
+        const auto a = oscillators[0].nextSample(pitchRatios[0].getNextValue(), pulseModulation[0].getNextValue());
+        const auto b = oscillators[1].nextSample(pitchRatios[1].getNextValue(), pulseModulation[1].getNextValue());
         const auto filtered = filter.process(a + b, filterEnvelope, cutoffModulation.getNextValue());
         modulationBlock.observeOscillators(sample, a, b);
         const auto value = filtered * (amplitudeEnvelope * velocityGain) * gainModulation.getNextValue();
@@ -119,7 +131,11 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& output, int startSamp
                        {}, {pitchRatios[0].getCurrentValue(), pitchRatios[1].getCurrentValue()},
                        gainModulation.getCurrentValue(), velocityGain, amplitude.read(), modulation.read(), filter.read()};
             for (size_t i = 0; i < oscillators.size(); ++i)
+            {
                 reading.pitchHz[i] = oscillators[i].baseIncrement() * reading.matrixPitchRatio[i] * getSampleRate();
+                if (settings.oscillators[i].expanded == ExpandedWave::pulse)
+                    reading.pulseWidth[i] = oscillators[i].effectiveWidth();
+            }
         }
 
         if (amplitude.isIdle())

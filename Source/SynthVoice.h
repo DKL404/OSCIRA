@@ -35,6 +35,7 @@ private:
     oscira::VoiceReading reading;
     std::array<juce::LinearSmoothedValue<double>, 2> pitchRatios;
     juce::LinearSmoothedValue<float> cutoffModulation, gainModulation;
+    std::array<juce::LinearSmoothedValue<float>, 2> pulseModulation;
     ModulationValues lastModulation;
     bool firstModulationSample = true;
     std::array<Oscillator, Parameters::oscillatorCount> oscillators;
