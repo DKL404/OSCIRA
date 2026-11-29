@@ -50,7 +50,7 @@ void ModulationPanel::Control::connect(juce::Component& parent, Parameters& para
     parent.addAndMakeVisible(slider);
 }
 
-ModulationPanel::ModulationPanel(Parameters& parameters)
+ModulationPanel::ModulationPanel(Parameters& parameters) : parameterState(parameters)
 {
     for (size_t i = 0; i < lfos.size(); ++i)
     {
@@ -76,7 +76,12 @@ ModulationPanel::ModulationPanel(Parameters& parameters)
     {
         auto& route = routes[i];
         route.source.connect(*this, parameters, Parameters::id(i, Parameters::routeSource));
-        route.destination.connect(*this, parameters, Parameters::id(i, Parameters::routeDestination));
+        auto& legacy = *static_cast<juce::AudioParameterChoice*>(parameters.state.getParameter(Parameters::id(i, Parameters::routeDestination)));
+        auto& expanded = *static_cast<juce::AudioParameterChoice*>(parameters.state.getParameter(Parameters::expandedRouteId(i)));
+        route.destination.box.setName(Parameters::id(i, Parameters::routeDestination));
+        route.binding = std::make_unique<ExpandedChoice>(route.destination.box, legacy, expanded);
+        route.binding->onChanged = [this] { repaint(0, 255, getWidth(), 197); };
+        addAndMakeVisible(route.destination.box);
         route.amount.connect(*this, parameters, Parameters::id(i, Parameters::routeAmount));
     }
 }
@@ -165,10 +170,19 @@ void ModulationPanel::paint(juce::Graphics& g)
     label(g, "Route amount (signed %)", {34 + part * 2, 292, part - 94, 22});
     const auto x = 34 + part * 3 - 84;
     label(g, "Activity", {x, 292, 80, 22});
+    const auto oscillators = parameterState.read().oscillators;
     for (int row = 0; row < 4; ++row)
     {
         const auto y = 315 + row * 31;
         label(g, juce::String(row + 1), {13, y, 20, 27});
+        const auto destination = routes[static_cast<size_t>(row)].destination.box.getSelectedId() - 1;
+        const auto firstPulse = static_cast<int>(ModDestination::oscillatorAPulse);
+        if (destination >= firstPulse && destination < static_cast<int>(ModDestination::count)
+            && oscillators[static_cast<size_t>(destination - firstPulse)].expanded != ExpandedWave::pulse)
+        {
+            print(g, "Inactive", {x, y, 76, 27}, 12, steel, true);
+            continue;
+        }
         if (!telemetry) continue;
         const auto& entry = telemetry->routes[static_cast<size_t>(row)];
         if (!entry.active) continue;

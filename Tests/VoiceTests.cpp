@@ -213,6 +213,11 @@ void testVoiceAndState()
             tree.removeChild(tree.getChildWithProperty("id", Parameters::id(i, static_cast<Parameters::RouteControl>(j))), nullptr);
     for (size_t i = 0; i < Parameters::effectControlCount; ++i)
         tree.removeChild(tree.getChildWithProperty("id", Parameters::id(static_cast<Parameters::EffectControl>(i))), nullptr);
+    for (size_t oscillator = 0; oscillator < Parameters::oscillatorCount; ++oscillator)
+        for (size_t i = 0; i < Parameters::expandedControlCount; ++i)
+            tree.removeChild(tree.getChildWithProperty("id", Parameters::id(oscillator, static_cast<Parameters::ExpandedControl>(i))), nullptr);
+    for (size_t i = 0; i < ModulationSettings::routeCount; ++i)
+        tree.removeChild(tree.getChildWithProperty("id", Parameters::expandedRouteId(i)), nullptr);
     require(tree.getNumChildren() == 10, "Legacy test state should contain ten oscillator parameters");
     juce::AudioProcessor::copyXmlToBinary(*tree.createXml(), saved);
 

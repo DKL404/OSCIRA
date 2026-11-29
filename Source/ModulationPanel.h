@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Parameters.h"
+#include "ExpandedChoice.h"
 
 class ModulationPanel final : public juce::Component
 {
@@ -35,8 +36,10 @@ private:
     {
         Selector source, destination;
         Control amount;
+        std::unique_ptr<ExpandedChoice> binding;
     };
 
+    Parameters& parameterState;
     std::optional<oscira::ModulationReading> telemetry;
     std::array<LfoControls, ModulationSettings::lfoCount> lfos;
     std::array<RouteControls, ModulationSettings::routeCount> routes;

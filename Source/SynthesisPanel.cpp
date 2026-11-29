@@ -1,6 +1,7 @@
 #include "SynthesisPanel.h"
 #include "FilterPreview.h"
 #include "DarkPrecision.h"
+#include "ExpandedChoice.h"
 
 namespace
 {
@@ -113,33 +114,60 @@ class OscillatorModule final : public Module
 {
 public:
     OscillatorModule(Parameters& parameters, const char* title, size_t index)
-        : Module(title),
+        : Module(title), state(parameters), oscillator(index),
           controls(parameters, { { "Octave", Parameters::id(index, Parameters::octave) },
                                  { "Semitone", Parameters::id(index, Parameters::semitone) },
                                  { "Fine tune", Parameters::id(index, Parameters::fine) },
                                  { "Level", Parameters::id(index, Parameters::level) } }, 61)
     {
-        const auto* id = Parameters::id(index, Parameters::waveform);
-        bindSelector(selector, parameters, id);
-        attachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(parameters.state, id, selector);
-        display.showWave(parameters.read().oscillators[index].waveform);
-        selector.onChange = [this] { if (selector.getSelectedId() > 0)
-            display.showWave(static_cast<Waveform>(selector.getSelectedId() - 1)); };
+        auto& legacy = *static_cast<juce::AudioParameterChoice*>(parameters.state.getParameter(Parameters::id(index, Parameters::waveform)));
+        auto& expanded = *static_cast<juce::AudioParameterChoice*>(parameters.state.getParameter(Parameters::id(index, Parameters::expandedWave)));
+        selector.setName(Parameters::id(index, Parameters::waveform));
+        selectorBinding = std::make_unique<ExpandedChoice>(selector, legacy, expanded);
+        selectorBinding->onChanged = [this] { refreshShape(); };
+        for (size_t i = 0; i < shape.size(); ++i)
+        {
+            auto& slider = shape[i];
+            const auto* id = Parameters::id(index, static_cast<Parameters::ExpandedControl>(i + 1));
+            auto& parameter = *parameters.state.getParameter(id);
+            slider.setName(id);
+            slider.setTitle(parameter.getName(64));
+            slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
+            slider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 63, 21);
+            slider.setDoubleClickReturnValue(true, parameter.convertFrom0to1(parameter.getDefaultValue()));
+            addChildComponent(slider);
+            shapeBindings[i] = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(parameters.state, id, slider);
+            const auto suffix = i == 1 ? " x" : " %";
+            slider.textFromValueFunction = [suffix, i](double value) { return juce::String(value, i == 1 ? 2 : 1) + suffix; };
+            slider.updateText();
+            slider.onValueChange = [this] { refreshShape(); };
+        }
         addAndMakeVisible(selector);
         addAndMakeVisible(display);
         addAndMakeVisible(controls);
+        refreshShape();
     }
 
     void resized() override
     {
-        selector.setBounds(getWidth() - 111, 8, 97, 23);
-        display.setBounds(13, 38, getWidth() - 26, 111);
+        selector.setBounds(getWidth() - 143, 8, 129, 23);
+        display.setBounds(13, 38, getWidth() - 26, 81);
+        for (auto& slider : shape) slider.setBounds(132, 118, 111, 37);
         controls.setBounds(12, 160, getWidth() - 24, getHeight() - 170);
     }
 
 public:
-    void telemetry(float range, const oscira::VoiceReading* voice, size_t index)
+    void telemetry(float range, float pwm, const oscira::VoiceReading* voice, size_t index)
     {
+        const auto applied = voice != nullptr ? voice->pulseWidth[index] : -1.0f;
+        const auto width = shape[0].getValue();
+        marks(shape[0], width - pwm, width + pwm, applied >= 0 && pwm > 0 ? std::optional<double>(applied * 100) : std::nullopt);
+        const auto shown = applied >= 0 && pwm > 0 ? "Voice " + juce::String(applied * 100, 1) + "%" : juce::String();
+        if (pulseCaption != shown)
+        {
+            pulseCaption = shown;
+            repaint(244, 120, getWidth() - 254, 32);
+        }
         auto& knob = controls[1];
         const auto base = knob.getValue();
         const auto delta = voice ? 12.0 * std::log2(voice->matrixPitchRatio[index]) : 0.0;
@@ -153,14 +181,34 @@ public:
     void paintOverChildren(juce::Graphics& g) override
     {
         print(g, caption, {142, 41, getWidth() - 161, 18}, 13, theme::purple, true, juce::Justification::centredRight);
+        constexpr std::array<const char*, 4> labels {"Shape unavailable", "Pulse width", "Fold drive", "Organ blend"};
+        print(g, labels[static_cast<size_t>(selected)], {20, 119, 116, 37}, 14,
+              selected == ExpandedWave::legacy ? theme::steel : theme::platinum);
+        if (selected == ExpandedWave::pulse)
+            print(g, pulseCaption, {244, 120, getWidth() - 255, 32}, 13, theme::purple, true);
     }
 
 private:
-    juce::String caption;
+    void refreshShape()
+    {
+        const auto settings = state.read().oscillators[oscillator];
+        for (size_t i = 0; i < shape.size(); ++i)
+            shape[i].setVisible(static_cast<size_t>(settings.expanded) == i + 1);
+        selected = settings.expanded;
+        display.showWave(settings);
+        repaint(13, 118, getWidth() - 26, 39);
+    }
+
+    Parameters& state;
+    size_t oscillator;
+    ExpandedWave selected = ExpandedWave::legacy;
+    juce::String caption, pulseCaption;
     juce::ComboBox selector;
     WaveDisplay display;
     KnobBank controls;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
+    std::array<PrecisionSlider, 3> shape;
+    std::unique_ptr<ExpandedChoice> selectorBinding;
+    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, 3> shapeBindings;
 };
 
 // Graph backgrounds use the same recessed construction as oscillator displays.
@@ -479,7 +527,7 @@ struct SynthesisPanel::Content
 {
     explicit Content(Parameters& p) : a(p, "Oscillator A", 0), b(p, "Oscillator B", 1),
         filter(p), envelope(p, "Amplitude Envelope", true), filterEnvelope(p, "Filter Envelope", false) {}
-    std::array<float, 4> ranges {};
+    std::array<float, 6> ranges {};
     juce::String representative;
     OscillatorModule a, b;
     FilterModule filter;
@@ -532,6 +580,11 @@ void SynthesisPanel::showAssignments(const ModulationSettings& settings)
         if (route.source != ModSource::off && route.destination == ModDestination::amplitude)
             gain += std::abs(route.amount);
     content->ranges[3] = gain;
+    content->ranges[4] = content->ranges[5] = 0;
+    for (const auto& route : settings.routes)
+        if (route.source != ModSource::off && (route.destination == ModDestination::oscillatorAPulse
+                                               || route.destination == ModDestination::oscillatorBPulse))
+            content->ranges[static_cast<size_t>(route.destination) - 1] += 45.0f * std::abs(route.amount);
 }
 
 void SynthesisPanel::paint(juce::Graphics& g)
@@ -551,8 +604,8 @@ void SynthesisPanel::showTelemetry(const oscira::ModulationReading* reading)
         repaint(0, getHeight() - 22, getWidth(), 22);
     }
     const auto& range = content->ranges;
-    content->a.telemetry(range[1], voice, 0);
-    content->b.telemetry(range[2], voice, 1);
+    content->a.telemetry(range[1], range[4], voice, 0);
+    content->b.telemetry(range[2], range[5], voice, 1);
     content->filter.telemetry(range[0], voice, reading ? reading->rate : 0.0, reading != nullptr);
     content->envelope.telemetry(voice, reading != nullptr, range[3]);
     content->filterEnvelope.telemetry(voice, reading != nullptr, 0);

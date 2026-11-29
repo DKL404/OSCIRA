@@ -203,7 +203,7 @@ public:
 class WaveDisplay final : public juce::Component
 {
 public:
-    void showWave(Waveform wave) { waveform = wave; repaint(); }
+    void showWave(const OscillatorSettings& settings) { preview = settings; repaint(); }
     void paint(juce::Graphics& g) override
     {
         const auto outer = getLocalBounds().toFloat().reduced(0.5f);
@@ -214,7 +214,7 @@ public:
         auto area = outer.reduced(12.0f, 7.0f);
         g.setFont(theme::font(11.0f, true));
         g.setColour(theme::steel);
-        g.drawText("ONE CYCLE", area.removeFromTop(15.0f), juce::Justification::centredLeft);
+        g.drawText("RENDERER / 200 Hz", area.removeFromTop(15.0f), juce::Justification::centredLeft);
         auto footer = area.removeFromBottom(12.0f);
         g.drawText("0", footer, juce::Justification::centredLeft);
         g.drawText("360 deg", footer, juce::Justification::centredRight);
@@ -232,9 +232,9 @@ public:
             g.drawHorizontalLine(juce::roundToInt(y), plot.getX(), plot.getRight());
         }
         Oscillator oscillator;
-        OscillatorSettings settings;
-        settings.waveform = waveform;
+        auto settings = preview;
         settings.level = 1.0f;
+        settings.octave = settings.semitone = settings.fineCents = 0;
         constexpr int points = 240;
         oscillator.start(48000.0, 48000.0 / points, settings);
         juce::Path trace;
@@ -259,7 +259,7 @@ public:
     }
 
 private:
-    Waveform waveform = Waveform::saw;
+    OscillatorSettings preview;
 };
 
 using juce::Rectangle;

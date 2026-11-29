@@ -578,3 +578,157 @@ int profileAdvancedMonitor()
     }
     return 0;
 }
+
+namespace
+{
+void expandedFixture(Instance& item, int waveform)
+{
+    native(item, "oscA.expandedWave", static_cast<float>(waveform));
+    native(item, "oscB.expandedWave", static_cast<float>(waveform));
+    native(item, "oscB.level", 62);
+    native(item, "oscA.pulseWidth", 36);
+    native(item, "oscB.pulseWidth", 61);
+    native(item, "oscA.foldDrive", 2.52f);
+    native(item, "oscB.foldDrive", 3.2f);
+    native(item, "oscA.organBlend", 73);
+    native(item, "oscB.organBlend", 13);
+    native(item, "route1.source", 1);
+    native(item, "route1.expandedDestination", 1);
+    native(item, "route1.amount", 75);
+    native(item, "route2.source", 2);
+    native(item, "route2.expandedDestination", 2);
+    native(item, "route2.amount", -50);
+}
+}
+
+void testExpandedEditor()
+{
+    Instance item(48000, false, true, false);
+    auto* shape = dynamic_cast<juce::Slider*>(find(*item.editor, "oscA.pulseWidth"));
+    auto* selector = dynamic_cast<juce::ComboBox*>(find(*item.editor, "oscA.waveform"));
+    requireLive(shape && selector && selector->getNumItems() == 7 && !shape->isVisible(), "Unified oscillator selector is incomplete");
+    auto* legacy = item.synth.parameters.state.getParameter("oscA.waveform");
+    auto* overrideLane = item.synth.parameters.state.getParameter("oscA.expandedWave");
+    Changes old, expanded;
+    legacy->addListener(&old);
+    overrideLane->addListener(&expanded);
+    struct Clear { juce::AudioProcessorParameter* first; juce::AudioProcessorParameter* second; Changes& a; Changes& b;
+        ~Clear() { first->removeListener(&a); second->removeListener(&b); } } clear {legacy, overrideLane, old, expanded};
+    selector->setSelectedId(5, juce::sendNotificationSync);
+    requireLive(shape->isVisible() && expanded.gestures == 2 && old.gestures == 0, "Expanded choice emitted unintended lane gestures");
+    native(item, "oscA.waveform", 3);
+    requireLive(selector->getSelectedId() == 5, "Parked legacy automation took over an active override");
+    native(item, "oscA.pulseWidth", 27);
+    selector->setSelectedId(6, juce::sendNotificationSync);
+    selector->setSelectedId(5, juce::sendNotificationSync);
+    requireLive(shape->isVisible() && std::abs(shape->getValue() - 27) < .011, "Shape did not survive waveform changes");
+    selector->setSelectedId(4, juce::sendNotificationSync);
+    requireLive(!shape->isVisible() && old.gestures == 0 && expanded.gestures == 8, "Returning to parked legacy selection repeated a gesture");
+    button(*item.editor, "Modulation").onClick();
+    auto* route = dynamic_cast<juce::ComboBox*>(find(*item.editor, "route1.destination"));
+    requireLive(route && route->getNumItems() == 7, "Unified destination selector is incomplete");
+    route->setSelectedId(6, juce::sendNotificationSync);
+    native(item, "route1.destination", 2);
+    requireLive(route->getSelectedId() == 6, "Parked route destination interrupted PWM");
+    route->setSelectedId(3, juce::sendNotificationSync);
+    requireLive(item.synth.parameters.read().matrix.routes[0].destination == ModDestination::oscillatorAPitch,
+                "Returning to Legacy did not resume the parked destination");
+    std::cout << "PASS: waveform and destination override precedence, balanced gestures, native shaping and parked values\n";
+}
+
+int renderExpandedProduction(const juce::File& folder)
+{
+    if (!folder.createDirectory()) return 2;
+    Instance item(48000, true, true, false);
+    for (int note : {48, 55, 60, 67})
+        item.midi.addEvent(juce::MidiMessage::noteOn(1, note, .72f), 0);
+    const juce::StringArray names {"Pulse", "Folded-Sine", "Additive-Organ"};
+    for (int i = 1; i <= 3; ++i)
+    {
+        expandedFixture(item, i);
+        button(*item.editor, "Synthesis").onClick();
+        for (int frame = 0; frame < 12; ++frame) feed(item, 25);
+        if (!save(snapshot(*item.editor), folder.getChildFile(names[i - 1] + "-Synthesis.png"))) return 1;
+        if (i == 1)
+            for (int scale : {75, 100, 140})
+            {
+                item.editor->setSize(1120 * scale / 100, 740 * scale / 100);
+                if (!save(snapshot(*item.editor), folder.getChildFile("PWM-" + juce::String(scale) + ".png"))) return 1;
+            }
+        item.editor->setSize(1120, 740);
+        button(*item.editor, "Live").onClick();
+        selectSource(item, 1);
+        for (int frame = 0; frame < 12; ++frame) feed(item, 25);
+        if (!save(snapshot(*item.editor), folder.getChildFile(names[i - 1] + "-Live.png"))) return 1;
+    }
+    expandedFixture(item, 1);
+    button(*item.editor, "Modulation").onClick();
+    for (int frame = 0; frame < 10; ++frame) feed(item, 25);
+    return save(snapshot(*item.editor), folder.getChildFile("PWM-Matrix.png")) ? 0 : 1;
+}
+
+int profileExpandedProduction()
+{
+    bool passed = true;
+    constexpr std::array<int, 3> sizes {32, 64, 97};
+    for (double rate : {48000.0, 192000.0})
+        for (int mode = 1; mode <= 4; ++mode)
+        {
+            std::array<std::array<std::vector<double>, 3>, 2> callbacks;
+            std::array<std::vector<std::unique_ptr<Instance>>, 2> groups;
+            for (size_t group = 0; group < groups.size(); ++group)
+                for (int i = 0; i < 3; ++i)
+                {
+                    auto item = std::make_unique<Instance>(rate, true, true, i == 0);
+                    expandedFixture(*item, group == 0 ? 0 : std::min(mode, 3));
+                    if (i == 0) selectSource(*item, 1);
+                    if (i == 2) button(*item->editor, "Modulation").onClick();
+                    native(*item, "lfo1.rate", 30);
+                    native(*item, "lfo2.rate", 29);
+                    groups[group].push_back(std::move(item));
+                }
+            for (int frame = 0; frame < 48; ++frame)
+            {
+                if (mode == 4)
+                    for (auto& item : groups[1]) expandedFixture(*item, 1 + frame % 3);
+                const auto blockCount = static_cast<int>(rate / 1930);
+                for (int block = 0; block < blockCount; ++block)
+                    for (int ordered = 0; ordered < 2; ++ordered)
+                    {
+                        const auto group = static_cast<size_t>((frame + block + ordered) % 2);
+                        for (auto& item : groups[group])
+                        {
+                            const auto blockKind = static_cast<size_t>(block % 3);
+                            item->audio.setSize(2, sizes[blockKind], false, false, true);
+                            item->events(frame * blockCount + block, 34 * blockCount);
+                            const auto start = Clock::now();
+                            item->process();
+                            callbacks[group][blockKind].push_back(elapsedUs(start));
+                        }
+                    }
+                tick();
+            }
+            for (size_t i = 0; i < sizes.size(); ++i)
+            {
+                auto& reference = callbacks[0][i];
+                auto& times = callbacks[1][i];
+                std::sort(reference.begin(), reference.end());
+                std::sort(times.begin(), times.end());
+                const auto p95 = times[times.size() * 95 / 100];
+                const auto limit = sizes[i] / rate * 1000000;
+                const auto baseline = reference[reference.size() * 95 / 100];
+                const auto ratio = p95 / baseline;
+                const auto misses = std::count_if(times.begin(), times.end(), [&](double x) { return x > limit; });
+                passed = passed && ratio <= 1.25 && p95 < limit * 0.50;
+                std::cout << "Expanded profile " << rate << " Hz / " << sizes[i] << " / mode " << mode
+                          << " median/p95/max " << times[times.size() / 2] << '/' << p95 << '/' << times.back()
+                          << " us / matched legacy p95 " << baseline << " us / relative " << ratio
+                          << " / deadline exceedances " << misses << '\n';
+            }
+            for (const auto& group : groups)
+                for (const auto& item : group)
+                    requireLive(item->synth.analysisCapture().droppedFrames() == 0 && item->synth.modulationTelemetry().dropped() == 0,
+                                "Expanded full-load fixture dropped monitoring data");
+        }
+    return passed ? 0 : 1;
+}

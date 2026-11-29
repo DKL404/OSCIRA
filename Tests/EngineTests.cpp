@@ -5,6 +5,7 @@
 #include "pluginterfaces/vst/ivstmessage.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/gui/iplugview.h"
+#include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 
 #include <cmath>
@@ -19,6 +20,10 @@ void testProductionEditor();
 int renderProductionEditor(const juce::File&);
 int renderAnalysisPrototypes(const juce::File&);
 void testOutputAnalysis();
+void testExpandedWaveforms();
+void testExpandedEditor();
+int profileExpandedProduction();
+int renderExpandedProduction(const juce::File&);
 void testAdvancedMonitoring();
 void selectCompiledMonitorSource(void*, int);
 void testAdvancedMonitorEditor();
@@ -145,7 +150,7 @@ void testProcessor()
 {
     StratumProcessor synth;
     require(synth.acceptsMidi() && !synth.producesMidi(), "MIDI capability changed");
-    require(synth.getParameters().size() == 69, "Expected 69 host parameters");
+    require(synth.getParameters().size() == 81, "Expected 81 host parameters");
     require(synth.parameters.read().oscillators[0].level == 1.0f && synth.parameters.read().oscillators[1].level == 0.0f,
             "Legacy default sound changed");
     synth.prepareToPlay(testSampleRate, 4800);
@@ -232,6 +237,51 @@ public:
     Steinberg::tresult PLUGIN_API addEvent(vst::Event&) override { return Steinberg::kNotImplemented; }
 };
 
+class StateStream final : public Steinberg::IBStream
+{
+public:
+    explicit StateStream(juce::MemoryBlock blob = {}) : bytes(std::move(blob)) {}
+    Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID, void** result) override
+    { *result = nullptr; return Steinberg::kNoInterface; }
+    Steinberg::uint32 PLUGIN_API addRef() override { return 1; }
+    Steinberg::uint32 PLUGIN_API release() override { return 1; }
+    Steinberg::tresult PLUGIN_API read(void* data, int32 count, int32* actual) override
+    {
+        const auto available = position > bytes.getSize() ? 0 : bytes.getSize() - position;
+        const auto copied = std::min(static_cast<size_t>(std::max(0, count)), available);
+        if (copied > 0) std::memcpy(data, static_cast<const char*>(bytes.getData()) + position, copied);
+        position += copied;
+        if (actual != nullptr) *actual = static_cast<int32>(copied);
+        return Steinberg::kResultOk;
+    }
+    Steinberg::tresult PLUGIN_API write(void* data, int32 count, int32* actual) override
+    {
+        if (count < 0) return Steinberg::kInvalidArgument;
+        const auto length = static_cast<size_t>(count);
+        bytes.ensureSize(position + length, true);
+        if (length > 0) std::memcpy(static_cast<char*>(bytes.getData()) + position, data, length);
+        position += length;
+        if (actual != nullptr) *actual = count;
+        return Steinberg::kResultOk;
+    }
+    Steinberg::tresult PLUGIN_API seek(Steinberg::int64 offset, int32 mode, Steinberg::int64* actual) override
+    {
+        const auto base = mode == kIBSeekSet ? 0 : static_cast<Steinberg::int64>(mode == kIBSeekCur ? position : bytes.getSize());
+        if (base + offset < 0) return Steinberg::kInvalidArgument;
+        position = static_cast<size_t>(base + offset);
+        return actual == nullptr ? Steinberg::kResultOk : tell(actual);
+    }
+    Steinberg::tresult PLUGIN_API tell(Steinberg::int64* actual) override
+    {
+        if (actual == nullptr) return Steinberg::kInvalidArgument;
+        *actual = static_cast<Steinberg::int64>(position);
+        return Steinberg::kResultOk;
+    }
+    juce::MemoryBlock bytes;
+private:
+    size_t position = 0;
+};
+
 class EffectAutomation final : public vst::IParameterChanges
 {
     class Queue final : public vst::IParamValueQueue
@@ -259,8 +309,8 @@ class EffectAutomation final : public vst::IParameterChanges
 public:
     explicit EffectAutomation(const std::array<vst::ParamID, 69>& ids)
     {
-        constexpr std::array<size_t, 15> indices { 46, 51, 56, 63, 58, 65, 34, 35, 36, 37, 38, 39, 40, 41, 42 };
-        constexpr std::array<double, 15> values { 1, 1, 1, 1, 0.85, 0.85, 0.25, 0.5, 0.82, 0.25, 0.5, 0.29, 0.75, 1, 0.37 };
+        constexpr std::array<size_t, 17> indices { 46, 51, 56, 63, 58, 65, 34, 35, 36, 37, 38, 39, 40, 41, 42, 0, 5 };
+        constexpr std::array<double, 17> values { 1, 1, 1, 1, 0.85, 0.85, 0.25, 0.5, 0.82, 0.25, 0.5, 0.29, 0.75, 1, 0.37, 2.0/3, 1 };
         for (size_t i = 0; i < queues.size(); ++i)
         {
             queues[i].id = ids[indices[i]];
@@ -277,7 +327,7 @@ public:
     vst::IParamValueQueue* PLUGIN_API addParameterData(const vst::ParamID&, int32&) override { return nullptr; }
 
 private:
-    std::array<Queue, 15> queues;
+    std::array<Queue, 17> queues;
 };
 
 std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChanges* automation)
@@ -347,7 +397,8 @@ std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChang
     return samples;
 }
 
-std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool legacy, std::vector<float>& rendered, std::vector<float>& wet, bool showEditor = false, int monitorSource = 0)
+std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool legacy, std::vector<float>& rendered, std::vector<float>& wet, bool showEditor = false, int monitorSource = 0,
+    std::vector<double>* compatibility = nullptr, bool expandedCandidate = true, juce::MemoryBlock* savedPatch = nullptr, const juce::MemoryBlock* migratedPatch = nullptr)
 {
     using namespace Steinberg;
     using namespace Steinberg::Vst;
@@ -419,6 +470,13 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
         std::array<ParamID, names.size()> idsByName {};
         size_t legacyIndex = 0;
         const auto expectedCount = legacy ? legacyIds.size() : names.size();
+        constexpr std::array<std::u16string_view, 12> added {
+            u"Oscillator A Expanded Waveform", u"Oscillator A Pulse Width", u"Oscillator A Fold Drive", u"Oscillator A Organ Blend",
+            u"Oscillator B Expanded Waveform", u"Oscillator B Pulse Width", u"Oscillator B Fold Drive", u"Oscillator B Organ Blend",
+            u"Route 1 Expanded Destination", u"Route 2 Expanded Destination", u"Route 3 Expanded Destination", u"Route 4 Expanded Destination"
+        };
+        size_t addedCount = 0;
+        if (compatibility != nullptr) compatibility->clear();
         for (int32 index = 0; index < controller->getParameterCount(); ++index)
         {
             ParameterInfo info {};
@@ -426,7 +484,36 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
             const std::u16string_view name(info.title);
             const auto match = std::find(names.begin(), names.end(), name);
             if (match == names.end())
+            {
+                const auto extra = std::find(added.begin(), added.end(), name);
+                if (extra != added.end())
+                {
+                    require(legacyIndex == names.size() && addedCount == static_cast<size_t>(std::distance(added.begin(), extra))
+                            && (info.flags & ParameterInfo::kCanAutomate) != 0, "Expanded parameter ordering or automation changed");
+                    ++addedCount;
+                }
                 continue;
+            }
+            if (compatibility != nullptr)
+            {
+                compatibility->insert(compatibility->end(), {static_cast<double>(info.id), static_cast<double>(info.stepCount),
+                    info.defaultNormalizedValue, static_cast<double>(info.flags), static_cast<double>(info.unitId)});
+                for (const auto c : std::u16string_view(info.units)) compatibility->push_back(c);
+                compatibility->push_back(0);
+                if (info.stepCount > 0)
+                    for (int grid = 0; grid <= 120; ++grid)
+                        for (double edge : {-1e-7, 0.0, 1e-7})
+                        {
+                            const auto u = std::clamp(grid / 120.0 + edge, 0.0, 1.0);
+                            const auto plain = controller->normalizedParamToPlain(info.id, u);
+                            compatibility->push_back(plain);
+                            compatibility->push_back(controller->plainParamToNormalized(info.id, plain));
+                            String128 text {};
+                            controller->getParamStringByValue(info.id, u, text);
+                            for (const auto c : std::u16string_view(text)) compatibility->push_back(c);
+                            compatibility->push_back(0);
+                        }
+            }
 
             const auto i = static_cast<size_t>(std::distance(names.begin(), match));
             require(i < expectedCount, "Legacy module exposed an unexpected parameter");
@@ -443,6 +530,7 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
             idsByName[i] = info.id;
         }
 
+        require(addedCount == (expandedCandidate ? added.size() : 0), "Compiled expanded parameter count changed");
         juce::Component host;
         std::unique_ptr<IPlugView, decltype(release)> view(nullptr, release);
         if (showEditor)
@@ -455,10 +543,22 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
                     "Compiled VST3 production editor did not attach");
             if (monitorSource > 0) selectCompiledMonitorSource(host.getWindowHandle(), monitorSource);
         }
+        if (migratedPatch != nullptr)
+        {
+            StateStream stream(*migratedPatch);
+            require(component->setState(&stream) == kResultOk, "Compiled module could not restore accepted v0.6.4 state");
+        }
         rendered = renderModule(*component, nullptr);
         EffectAutomation automation(idsByName);
         wet = renderModule(*component, &automation);
-        require(wet.size() > rendered.size() && !std::equal(rendered.begin(), rendered.begin() + 3072, wet.begin()),
+        if (savedPatch != nullptr)
+        {
+            StateStream stream;
+            require(component->getState(&stream) == kResultOk && stream.bytes.getSize() > 0, "Could not export v0.6.4 plug-in state");
+            *savedPatch = stream.bytes;
+        }
+        require(wet.size() > rendered.size() && (migratedPatch != nullptr
+                || !std::equal(rendered.begin(), rendered.begin() + 3072, wet.begin())),
                 "Compiled effect automation did not change the output");
         if (view != nullptr)
         {
@@ -490,6 +590,16 @@ int main(int argc, char* argv[])
             return profileProductionModulation();
         if (argc == 3 && juce::String(argv[1]) == "--render-production-modulation")
             return renderProductionModulation(juce::File(argv[2]));
+        if (argc == 2 && juce::String(argv[1]) == "--profile-expanded")
+            return profileExpandedProduction();
+        if (argc == 3 && juce::String(argv[1]) == "--render-expanded")
+            return renderExpandedProduction(juce::File(argv[2]));
+        if (argc == 2 && juce::String(argv[1]) == "--test-expanded")
+        {
+            testExpandedWaveforms();
+            testExpandedEditor();
+            return 0;
+        }
         if (argc == 2 && juce::String(argv[1]) == "--profile-advanced-monitor")
         {
             profileMonitorComponents();
@@ -518,13 +628,18 @@ int main(int argc, char* argv[])
         testProductionModulation();
         testAdvancedMonitoring();
         testAdvancedMonitorEditor();
+        testExpandedWaveforms();
+        testExpandedEditor();
         std::vector<float> currentAudio, currentWet;
-        const auto legacyIds = testVst3(argv[1], false, currentAudio, currentWet);
-        std::cout << "PASS: compiled VST3 MIDI input bus and 69 controls with correct automation flags and steps\n";
+        std::vector<double> currentCompatibility, baselineCompatibility;
+        const auto legacyIds = testVst3(argv[1], false, currentAudio, currentWet, false, 0, &currentCompatibility);
+        std::cout << "PASS: compiled VST3 MIDI inputs, 69 preserved controls and 12 appended controls\n";
         if (argc == 3)
         {
+            juce::MemoryBlock acceptedPatch;
             std::vector<float> legacyAudio, legacyWet;
-            require(legacyIds == testVst3(argv[2], juce::File(argv[2]).getFileNameWithoutExtension() != "Oscira", legacyAudio, legacyWet), "A STRATUM v0.6.1 VST3 automation ID changed");
+            require(legacyIds == testVst3(argv[2], juce::File(argv[2]).getFileNameWithoutExtension() != "Oscira", legacyAudio, legacyWet, false, 0, &baselineCompatibility, false, &acceptedPatch), "A legacy VST3 automation ID changed");
+            require(currentCompatibility == baselineCompatibility, "A compiled legacy parameter record or conversion changed");
             require(currentAudio.size() == legacyAudio.size()
                     && std::memcmp(currentAudio.data(), legacyAudio.data(), currentAudio.size() * sizeof(float)) == 0,
                     "VST3 audio changed with all effects bypassed");
@@ -547,7 +662,15 @@ int main(int argc, char* argv[])
                         "Compiled monitored VST3 changed audio against the accepted baseline");
                 std::cout << "PASS: compiled monitor source " << source << " exact baseline audio\n";
             }
-            std::cout << "PASS: 69 VST3 automation IDs match the accepted baseline binary\n";
+            std::vector<float> baselineRestored, baselineRestoredWet, candidateRestored, candidateRestoredWet;
+            testVst3(argv[2], false, baselineRestored, baselineRestoredWet, false, 0, nullptr, false, nullptr, &acceptedPatch);
+            testVst3(argv[1], false, candidateRestored, candidateRestoredWet, false, 0, nullptr, true, nullptr, &acceptedPatch);
+            require(candidateRestored.size() == baselineRestored.size() && candidateRestoredWet.size() == baselineRestoredWet.size()
+                    && std::memcmp(candidateRestored.data(), baselineRestored.data(), baselineRestored.size() * sizeof(float)) == 0
+                    && std::memcmp(candidateRestoredWet.data(), baselineRestoredWet.data(), baselineRestoredWet.size() * sizeof(float)) == 0,
+                    "Migrated accepted v0.6.4 VST3 patch did not render identically");
+            std::cout << "PASS: actual v0.6.4 VST3 state restores and renders bit-identically in the candidate\n";
+            std::cout << "PASS: 69 compiled legacy parameter records and normalised conversions match the baseline\n";
         }
     }
     catch (const std::exception& error)
