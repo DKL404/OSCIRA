@@ -19,6 +19,12 @@ void testProductionEditor();
 int renderProductionEditor(const juce::File&);
 int renderAnalysisPrototypes(const juce::File&);
 void testOutputAnalysis();
+void testAdvancedMonitoring();
+void selectCompiledMonitorSource(void*, int);
+void testAdvancedMonitorEditor();
+int renderAdvancedMonitor(const juce::File&);
+int profileAdvancedMonitor();
+void profileMonitorComponents();
 void testModulationTelemetry();
 void testProductionModulation();
 int renderProductionModulation(const juce::File&);
@@ -341,7 +347,7 @@ std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChang
     return samples;
 }
 
-std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool legacy, std::vector<float>& rendered, std::vector<float>& wet, bool showEditor = false)
+std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool legacy, std::vector<float>& rendered, std::vector<float>& wet, bool showEditor = false, int monitorSource = 0)
 {
     using namespace Steinberg;
     using namespace Steinberg::Vst;
@@ -447,6 +453,7 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
             view.reset(controller->createView(ViewType::kEditor));
             require(view != nullptr && view->attached(host.getWindowHandle(), kPlatformTypeHWND) == kResultOk,
                     "Compiled VST3 production editor did not attach");
+            if (monitorSource > 0) selectCompiledMonitorSource(host.getWindowHandle(), monitorSource);
         }
         rendered = renderModule(*component, nullptr);
         EffectAutomation automation(idsByName);
@@ -483,6 +490,13 @@ int main(int argc, char* argv[])
             return profileProductionModulation();
         if (argc == 3 && juce::String(argv[1]) == "--render-production-modulation")
             return renderProductionModulation(juce::File(argv[2]));
+        if (argc == 2 && juce::String(argv[1]) == "--profile-advanced-monitor")
+        {
+            profileMonitorComponents();
+            return profileAdvancedMonitor();
+        }
+        if (argc == 3 && juce::String(argv[1]) == "--render-advanced-monitor")
+            return renderAdvancedMonitor(juce::File(argv[2]));
         if (argc == 2 && juce::String(argv[1]) == "--profile-production-live")
             return profileProductionLive();
         if (argc == 3 && juce::String(argv[1]) == "--render-production-live")
@@ -502,6 +516,8 @@ int main(int argc, char* argv[])
         testProductionLive();
         testModulationTelemetry();
         testProductionModulation();
+        testAdvancedMonitoring();
+        testAdvancedMonitorEditor();
         std::vector<float> currentAudio, currentWet;
         const auto legacyIds = testVst3(argv[1], false, currentAudio, currentWet);
         std::cout << "PASS: compiled VST3 MIDI input bus and 69 controls with correct automation flags and steps\n";
@@ -522,6 +538,15 @@ int main(int argc, char* argv[])
                     && std::memcmp(editorWet.data(), legacyWet.data(), legacyWet.size() * sizeof(float)) == 0,
                     "VST3 editor-open renders changed against the accepted baseline");
             std::cout << "PASS: compiled baseline and candidate dry and all-effects plus active modulation renders match bit for bit with editor closed and attached\n";
+            for (int source = 1; source <= 5; ++source)
+            {
+                require(testVst3(argv[1], false, editorAudio, editorWet, true, source) == legacyIds
+                        && editorAudio.size() == legacyAudio.size() && editorWet.size() == legacyWet.size()
+                        && std::memcmp(editorAudio.data(), legacyAudio.data(), legacyAudio.size() * sizeof(float)) == 0
+                        && std::memcmp(editorWet.data(), legacyWet.data(), legacyWet.size() * sizeof(float)) == 0,
+                        "Compiled monitored VST3 changed audio against the accepted baseline");
+                std::cout << "PASS: compiled monitor source " << source << " exact baseline audio\n";
+            }
             std::cout << "PASS: 69 VST3 automation IDs match the accepted baseline binary\n";
         }
     }

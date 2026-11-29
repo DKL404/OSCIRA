@@ -14,8 +14,8 @@ public:
     struct Meter { float peak = 0, rms = 0, hold = 0; double holdSeconds = 0; };
 
     explicit OutputAnalysis(int fftOrder = 12);
-    void drain(AnalysisCapture&, double elapsedSeconds, bool plots);
-    void consume(const AnalysisCapture::Frame*, std::size_t count, bool plots);
+    void drain(AnalysisCapture&, double elapsedSeconds, bool plots, bool metering = true);
+    void consume(const AnalysisCapture::Frame*, std::size_t count, bool plots, bool metering = true);
     void updateSpectrum();
     void clearPlots() noexcept;
     void suspend();

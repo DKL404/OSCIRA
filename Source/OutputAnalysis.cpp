@@ -49,7 +49,7 @@ void OutputAnalysis::suspend()
     gap = false;
 }
 
-void OutputAnalysis::drain(AnalysisCapture& capture, double elapsedSeconds, bool plots)
+void OutputAnalysis::drain(AnalysisCapture& capture, double elapsedSeconds, bool plots, bool metering)
 {
     const auto elapsed = std::max(0.0, elapsedSeconds);
     spectrumElapsed += elapsed;
@@ -70,10 +70,10 @@ void OutputAnalysis::drain(AnalysisCapture& capture, double elapsedSeconds, bool
         const auto count = capture.read(batch.data(), batch.size());
         if (count == 0) break;
         received = true;
-        consume(batch.data(), count, plots);
+        consume(batch.data(), count, plots, metering);
     }
     idleSeconds = received ? 0.0 : idleSeconds + elapsed;
-    if (idleSeconds >= 0.25 && validPeak())
+    if (idleSeconds >= 0.25 && (validPeak() || validScope() || validSpectrum()))
     {
         reset(rate);
         gap = false;
@@ -102,7 +102,7 @@ void OutputAnalysis::drain(AnalysisCapture& capture, double elapsedSeconds, bool
         clearPlots();
 }
 
-void OutputAnalysis::consume(const AnalysisCapture::Frame* frames, std::size_t count, bool plots)
+void OutputAnalysis::consume(const AnalysisCapture::Frame* frames, std::size_t count, bool plots, bool metering)
 {
     for (std::size_t i = 0; i < count; ++i)
     {
@@ -120,23 +120,26 @@ void OutputAnalysis::consume(const AnalysisCapture::Frame* frames, std::size_t c
         }
         nextSequence = frame.sequence + 1;
         const std::array<float, 2> values { frame.left, frame.right };
-        for (unsigned channel = 0; channel < channels; ++channel)
+        if (metering)
         {
-            const auto level = std::abs(values[channel]);
-            auto& meter = meters[channel];
-            meter.peak = std::max(meter.peak, level);
-            if (level > 0 && level >= meter.hold)
+            for (unsigned channel = 0; channel < channels; ++channel)
             {
-                meter.hold = level;
-                meter.holdSeconds = 1.0;
+                const auto level = std::abs(values[channel]);
+                auto& meter = meters[channel];
+                meter.peak = std::max(meter.peak, level);
+                if (level > 0 && level >= meter.hold)
+                {
+                    meter.hold = level;
+                    meter.holdSeconds = 1.0;
+                }
+                if (energyCount == rmsFrames) energy[channel] -= energies[energyWrite][channel];
+                energies[energyWrite][channel] = level * level;
+                energy[channel] += energies[energyWrite][channel];
             }
-            if (energyCount == rmsFrames) energy[channel] -= energies[energyWrite][channel];
-            energies[energyWrite][channel] = level * level;
-            energy[channel] += energies[energyWrite][channel];
+            energyWrite = (energyWrite + 1) % rmsFrames;
+            energyCount = std::min(energyCount + 1, rmsFrames);
+            peakReady = true;
         }
-        energyWrite = (energyWrite + 1) % rmsFrames;
-        energyCount = std::min(energyCount + 1, rmsFrames);
-        peakReady = true;
         if (plots)
         {
             history[historyWrite] = values;

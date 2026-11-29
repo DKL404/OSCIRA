@@ -347,6 +347,7 @@ struct StratumEditor::Content final : private juce::MultiTimer
         canvas.addAndMakeVisible(pages);
         canvas.addAndMakeVisible(macros);
         canvas.addAndMakeVisible(compactMeter);
+        live.onSourceChange = [this] { updateWaveformDemand(); };
         for (auto* button : std::array<juce::TextButton*, 11>{
                  &previous, &next, &browserButton, &favorite, &save, &saveAs, &synthTab, &modTab, &fxTab, &liveTab, &preset })
         {
@@ -389,7 +390,8 @@ struct StratumEditor::Content final : private juce::MultiTimer
     {
         stopTimer(patchTimer);
         stopTimer(monitorTimer);
-        if (monitoring) synth.analysisCapture().setActive(false);
+        synth.analysisCapture().select(oscira::MonitorSource::off);
+        synth.finalOutputMeter().setActive(false);
         synth.modulationTelemetry().setView(oscira::ModulationTelemetry::View::none);
         if (activePage != nullptr) pages.removeChildComponent(activePage);
         owner.setLookAndFeel(nullptr);
@@ -399,6 +401,7 @@ struct StratumEditor::Content final : private juce::MultiTimer
     {
         if ((page == Page::live) != (nextPage == Page::live)) analysis.clearPlots();
         page = nextPage;
+        updateWaveformDemand();
         updateTelemetryDemand();
         juce::Component* item = &synthesis;
         if (page == Page::modulation) item = &modulation;
@@ -444,7 +447,7 @@ struct StratumEditor::Content final : private juce::MultiTimer
         modTab.setBounds(145, 63, 115, 33);
         fxTab.setBounds(266, 63, 92, 33);
         liveTab.setBounds(364, 63, 80, 33);
-        compactMeter.setBounds(600, 63, 236, 33);
+        compactMeter.setBounds(600, 63, 258, 33);
         category.setBounds(width - 246, 63, 222, 33);
 
         macros.setBounds(24, 109, width - 48, 129);
@@ -493,14 +496,24 @@ struct StratumEditor::Content final : private juce::MultiTimer
         lastReading = 0;
     }
 
+    void updateWaveformDemand()
+    {
+        auto& capture = synth.analysisCapture();
+        const auto requested = monitoring && page == Page::live ? live.selectedSource() : oscira::MonitorSource::off;
+        if (oscira::AnalysisCapture::source(capture.token()) == requested) return;
+        capture.select(requested);
+        analysis.suspend();
+    }
+
     void updateVisibility()
     {
         const auto showing = owner.isShowing();
         if (showing == monitoring) return;
         monitoring = showing;
         updateTelemetryDemand();
-        synth.analysisCapture().setActive(monitoring);
-        analysis.suspend();
+        updateWaveformDemand();
+        synth.finalOutputMeter().setActive(monitoring);
+        finalMeter.suspend();
         if (monitoring)
         {
             lastTick = juce::Time::getMillisecondCounterHiRes();
@@ -518,7 +531,13 @@ private:
         if (timer == patchTimer) { refresh(); return; }
         if (!monitoring) return;
         const auto now = juce::Time::getMillisecondCounterHiRes();
-        analysis.drain(synth.analysisCapture(), (now - lastTick) / 1000.0, page == Page::live);
+        const auto elapsed = (now - lastTick) / 1000.0;
+        finalMeter.drain(synth.finalOutputMeter(), elapsed);
+        if (page == Page::live)
+        {
+            live.setAvailable(synth.analysisCapture().available());
+            analysis.drain(synth.analysisCapture(), elapsed, true, live.selectedSource() != oscira::MonitorSource::finalOutput);
+        }
         lastTick = now;
         if (page == Page::synthesis || page == Page::modulation)
         {
@@ -578,8 +597,9 @@ private:
     PresetBrowser browser;
     MacroPanel mapping;
     oscira::OutputAnalysis analysis;
-    oscira::CompactOutputMeter compactMeter { analysis };
-    oscira::AnalysisPanel live { analysis };
+    oscira::FinalMeterAnalysis finalMeter;
+    oscira::CompactOutputMeter compactMeter { finalMeter, synth.finalOutputMeter() };
+    oscira::AnalysisPanel live { analysis, finalMeter, synth.analysisCapture(), synth.finalOutputMeter() };
     double lastTick = 0, lastReading = 0;
     std::uint64_t telemetryStream = 0;
     bool monitoring = false;

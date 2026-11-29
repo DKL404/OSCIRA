@@ -69,7 +69,7 @@ struct Instance
             host.setVisible(true);
             host.addAndMakeVisible(*editor);
             if (livePage) button(*editor, "Live").onClick();
-            requireLive(synth.analysisCapture().requested(), "Visible editor did not request monitoring");
+            requireLive(synth.finalOutputMeter().requested(), "Visible editor did not request monitoring");
         }
     }
 
@@ -162,28 +162,28 @@ void testProductionLive()
     for (int i = 0; i < 4; ++i) feed(active, 25);
     requireLive(!equal(pending, snapshot(*live)), "Live graphs did not warm up from new sample data");
     const float overload = 1.0f;
-    active.synth.analysisCapture().capture(&overload, &overload, 1);
+    active.synth.finalOutputMeter().capture(&overload, &overload, 1);
     tick();
     const auto clipped = snapshot(*live);
     button(*live, "Reset overload").onClick();
     requireLive(!equal(clipped, snapshot(*live)), "Overload reset did not update the meter");
     active.editor->setVisible(false);
-    requireLive(!active.synth.analysisCapture().requested(), "Hidden editor still requested capture");
+    requireLive(!active.synth.finalOutputMeter().requested(), "Hidden editor still requested capture");
     active.editor->setVisible(true);
-    requireLive(active.synth.analysisCapture().requested() && equal(waiting, snapshot(*compact)),
+    requireLive(active.synth.finalOutputMeter().requested() && equal(waiting, snapshot(*compact)),
                 "Reopened editor reused a stale measurement");
     active.host.setVisible(false);
     tick();
-    requireLive(!active.synth.analysisCapture().requested(), "Hidden ancestor still requested capture");
+    requireLive(!active.synth.finalOutputMeter().requested(), "Hidden ancestor still requested capture");
     active.host.setVisible(true);
     juce::Thread::sleep(210);
     juce::Timer::callPendingTimersSynchronously();
-    requireLive(active.synth.analysisCapture().requested(), "Showing the ancestor did not resume capture");
+    requireLive(active.synth.finalOutputMeter().requested(), "Showing the ancestor did not resume capture");
     active.editor.reset();
-    requireLive(!active.synth.analysisCapture().requested(), "Closed editor left capture enabled");
+    requireLive(!active.synth.finalOutputMeter().requested(), "Closed editor left capture enabled");
     active.editor = std::make_unique<StratumEditor>(active.synth);
     active.host.addAndMakeVisible(*active.editor);
-    requireLive(active.synth.analysisCapture().requested(), "Replacement editor did not reacquire capture");
+    requireLive(active.synth.finalOutputMeter().requested(), "Replacement editor did not reacquire capture");
     active.synth.releaseResources();
     active.synth.prepareToPlay(96000, 64);
     button(*active.editor, "Live").onClick();
@@ -419,6 +419,162 @@ int profileProductionModulation()
         std::cout << "Mixed run " << repeat + 1 << ", 96 kHz / 64, three open editors";
         report("callback", callbacks); report("timers", timers); report("full editor snapshots", paints);
         std::cout << " / dropped audio frames " << dropped << " / dropped snapshots " << telemetryDropped << '\n';
+    }
+    return 0;
+}
+
+namespace
+{
+void selectSource(Instance& item, int id)
+{
+    auto* chooser = dynamic_cast<juce::ComboBox*>(find(*item.editor, "Monitor Source"));
+    requireLive(chooser != nullptr, "Monitor Source selector missing");
+    chooser->setSelectedId(id, juce::sendNotificationSync);
+    requireLive(static_cast<int>(oscira::AnalysisCapture::source(item.synth.analysisCapture().token())) == id,
+                "Live selector did not set the producer source");
+}
+
+void advancedFixture(Instance& item)
+{
+    native(item, "oscA.waveform", 1);
+    native(item, "oscA.level", 85);
+    native(item, "oscB.waveform", 3);
+    native(item, "oscB.level", 63);
+    native(item, "oscB.octave", -1);
+    native(item, "fx.chorus.mix", 50);
+    native(item, "fx.reverb.mix", 40);
+}
+
+juce::MouseEvent hoverAt(juce::Component& target, juce::Point<float> point)
+{
+    return {juce::Desktop::getInstance().getMainMouseSource(), point, {}, 0, 0, 0, 0, 0, &target, &target,
+            juce::Time::getCurrentTime(), point, juce::Time::getCurrentTime(), 0, false};
+}
+}
+
+void testAdvancedMonitorEditor()
+{
+    Instance item(48000, true, true, true);
+    advancedFixture(item);
+    auto* compact = find(*item.editor, "Compact output meter");
+    auto* live = find(*item.editor, "Live output analysis");
+    requireLive(compact && live, "Advanced monitor components are missing");
+    for (int key : {48, 55, 63})
+        item.midi.addEvent(juce::MidiMessage::noteOn(1, key, 0.8f), 0);
+    for (int frame = 0; frame < 12; ++frame) feed(item, 25);
+    const auto before = snapshot(*compact);
+    for (int id : {1, 4, 2, 3, 5, 1})
+    {
+        selectSource(item, id);
+        requireLive(equal(before, snapshot(*compact)), "Source selector reset the persistent Final meter");
+    }
+    for (int frame = 0; frame < 11; ++frame) feed(item, 25);
+    const float overload = 1.2f;
+    item.synth.analysisCapture().capture(&overload, nullptr, 1);
+    item.synth.finalOutputMeter().capture(&overload, &overload, 1);
+    tick();
+    auto finalClipped = snapshot(*compact);
+    const auto internalClipped = snapshot(*live);
+    button(*live, "Reset overload").onClick();
+    requireLive(equal(finalClipped, snapshot(*compact)) && !equal(internalClipped, snapshot(*live)),
+                "Selected-source reset changed the independent Final latch");
+    item.synth.analysisCapture().capture(&overload, nullptr, 1);
+    tick();
+    finalClipped = snapshot(*compact);
+    const auto internalHeld = snapshot(*live);
+    requireLive(compact->keyPressed(juce::KeyPress(juce::KeyPress::returnKey)) && !equal(finalClipped, snapshot(*compact))
+                && equal(internalHeld, snapshot(*live)), "Final reset changed the independent selected-source latch");
+    const auto spectrum = snapshot(*live);
+    live->mouseMove(hoverAt(*live, {520, 312}));
+    requireLive(!equal(spectrum, snapshot(*live)), "Spectrum cursor did not inspect the displayed FFT");
+    live->mouseExit(hoverAt(*live, {520, 312}));
+    auto* bands = dynamic_cast<juce::ToggleButton*>(find(*item.editor, "Bands"));
+    requireLive(bands && !bands->getToggleState(), "Bands were not initially off");
+    bands->setToggleState(true, juce::sendNotificationSync);
+    requireLive(!equal(spectrum, snapshot(*live)), "Bands did not affect the spectrum display");
+    button(*item.editor, "Modulation").onClick();
+    requireLive(!item.synth.analysisCapture().requested() && item.synth.finalOutputMeter().requested()
+                && item.synth.modulationTelemetry().requested() == oscira::ModulationTelemetry::View::modulation,
+                "Live waveform and modulation demands are not independent");
+    button(*item.editor, "Live").onClick();
+    requireLive(oscira::AnalysisCapture::source(item.synth.analysisCapture().token()) == oscira::MonitorSource::oscillatorA,
+                "Live did not restore the editor-local source");
+    std::cout << "PASS: production source changes, compact continuity, band guides, cursor and modulation demand\n";
+}
+
+int renderAdvancedMonitor(const juce::File& folder)
+{
+    if (!folder.createDirectory()) return 2;
+    Instance item(48000, true, true, true);
+    advancedFixture(item);
+    for (int key : {40, 48, 55, 64})
+        item.midi.addEvent(juce::MidiMessage::noteOn(1, key, 0.77f), 0);
+    juce::StringArray names {"Oscillator-A", "Oscillator-B", "Pre-FX", "Post-FX", "Final-Output"};
+    for (int id = 1; id <= names.size(); ++id)
+    {
+        selectSource(item, id);
+        for (int frame = 0; frame < 11; ++frame) feed(item, 25);
+        if (!save(snapshot(*item.editor), folder.getChildFile(names[id - 1] + ".png"))) return 1;
+    }
+    auto* bands = dynamic_cast<juce::ToggleButton*>(find(*item.editor, "Bands"));
+    auto* live = find(*item.editor, "Live output analysis");
+    requireLive(bands && live, "Screenshot controls unavailable");
+    bands->setToggleState(true, juce::sendNotificationSync);
+    for (int scale : {75, 100, 140})
+    {
+        item.editor->setSize(1120 * scale / 100, 740 * scale / 100);
+        if (!save(snapshot(*item.editor), folder.getChildFile("Live-Bands-" + juce::String(scale) + ".png"))) return 1;
+    }
+    item.editor->setSize(1120, 740);
+    live->mouseMove(hoverAt(*live, {521, 313}));
+    return save(snapshot(*item.editor), folder.getChildFile("Spectrum-Cursor.png")) ? 0 : 1;
+}
+
+int profileAdvancedMonitor()
+{
+    for (int mode = 0; mode < 4; ++mode)
+    {
+        constexpr double rate = 192000;
+        std::vector<std::unique_ptr<Instance>> group;
+        for (int i = 0; i < 3; ++i)
+        {
+            auto item = std::make_unique<Instance>(rate, true, mode != 0, mode >= 2);
+            advancedFixture(*item);
+            if (mode == 2) selectSource(*item, 3 + i);
+            if (mode == 3) selectSource(*item, i == 2 ? 5 : i + 1);
+            group.push_back(std::move(item));
+        }
+        std::vector<double> callbacks, timers, frames;
+        for (int frame = 0; frame < 44; ++frame)
+        {
+            for (int block = 0; block < 100; ++block)
+                for (auto& item : group)
+                {
+                    const int count = block % 3 == 0 ? 31 : block % 3 == 1 ? 64 : 97;
+                    item->audio.setSize(2, count, false, false, true);
+                    item->events(frame * 100 + block, 20 * 100);
+                    const auto start = Clock::now();
+                    item->process();
+                    callbacks.push_back(elapsedUs(start));
+                }
+            if (mode == 0) continue;
+            juce::Thread::sleep(35);
+            auto start = Clock::now();
+            juce::Timer::callPendingTimersSynchronously();
+            timers.push_back(elapsedUs(start));
+            start = Clock::now();
+            for (auto& item : group) snapshot(*item->editor);
+            frames.push_back(elapsedUs(start));
+        }
+        std::uint64_t dropped = 0, summaries = 0;
+        for (auto& item : group)
+        {
+            dropped += item->synth.analysisCapture().droppedFrames();
+            summaries += item->synth.finalOutputMeter().dropped();
+        }
+        std::cout << "192 kHz / 31,64,97 samples / 3 instances / mode " << mode;
+        report("callback", callbacks); report("timers", timers); report("snapshots", frames);
+        std::cout << " / dropped frames " << dropped << " / dropped summaries " << summaries << '\n';
     }
     return 0;
 }
