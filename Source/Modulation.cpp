@@ -151,7 +151,18 @@ void ModulatedSynthesiser::renderVoices(juce::AudioBuffer<float>& output, int st
     {
         const auto slice = juce::jmin(count, ModulationBlock::capacity);
         engine.render(block, start, slice);
+        if (oscillatorCapture != nullptr)
+        {
+            std::fill_n(oscillatorScratch.data(), slice, 0.0f);
+            block.oscillatorSum = oscillatorScratch.data();
+            block.oscillatorSource = oscira::AnalysisCapture::source(oscillatorToken);
+        }
         juce::Synthesiser::renderVoices(output, start, slice);
+        if (oscillatorCapture != nullptr)
+        {
+            oscillatorCapture->capture(oscillatorToken, oscillatorScratch.data(), nullptr, static_cast<size_t>(slice));
+            block.oscillatorSum = nullptr;
+        }
         start += slice;
         count -= slice;
     }

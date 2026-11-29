@@ -4,13 +4,13 @@
 
 namespace oscira
 {
-void AnalysisCapture::setActive(bool active) noexcept
+void AnalysisCapture::select(MonitorSource selected) noexcept
 {
     const auto session = demand.load(std::memory_order_relaxed);
-    if (((session & 1u) != 0) == active)
+    if (source(session) == selected)
         return;
     readPosition.store(write.load(std::memory_order_acquire), std::memory_order_release);
-    demand.store(session + 1, std::memory_order_release);
+    demand.store(((session & ~std::uint64_t {7}) + 8) | static_cast<unsigned>(selected), std::memory_order_release);
 }
 
 void AnalysisCapture::resetStream(double sampleRate) noexcept
@@ -19,13 +19,18 @@ void AnalysisCapture::resetStream(double sampleRate) noexcept
     ++stream;
     sequence = 0;
     for (auto& clip : latestClip) clip.store(0, std::memory_order_relaxed);
+    prepared.store(sampleRate > 0 ? 1u : 0u, std::memory_order_release);
     generation.store(stream, std::memory_order_release);
 }
 
 void AnalysisCapture::capture(const float* left, const float* right, std::size_t count) noexcept
 {
-    const auto session = demand.load(std::memory_order_acquire);
-    if (!(session & 1u) || rate <= 0.0 || count == 0)
+    capture(token(), left, right, count);
+}
+
+void AnalysisCapture::capture(std::uint64_t session, const float* left, const float* right, std::size_t count) noexcept
+{
+    if (source(session) == MonitorSource::off || session != token() || rate <= 0.0 || count == 0)
         return;
 
     const auto start = write.load(std::memory_order_relaxed);

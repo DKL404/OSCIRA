@@ -24,6 +24,7 @@ void StratumProcessor::prepareToPlay(double sampleRate, int)
 {
     previewSampleRate.store(sampleRate, std::memory_order_relaxed);
     capture->resetStream(sampleRate);
+    finalMeter.reset(sampleRate);
     telemetry.reset(sampleRate);
     effects.prepare(sampleRate);
     synthesiser.engine.prepare(sampleRate);
@@ -36,6 +37,7 @@ void StratumProcessor::releaseResources()
     synthesiser.allNotesOff(0, false);
     effects.reset();
     capture->resetStream(0.0);
+    finalMeter.reset(0.0);
     telemetry.reset(0.0);
 }
 
@@ -68,6 +70,16 @@ void StratumProcessor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiB
         voice->updateSettings(previous);
 
     synthesiser.block.arm(reading, audio.getNumSamples());
+    const auto tapToken = capture->token();
+    const auto tap = oscira::AnalysisCapture::source(tapToken);
+    const auto captureBus = [&]
+    {
+        if (audio.getNumChannels() > 0)
+            capture->capture(tapToken, audio.getReadPointer(0), audio.getNumChannels() > 1 ? audio.getReadPointer(1) : nullptr,
+                             static_cast<size_t>(audio.getNumSamples()));
+    };
+    const bool oscillator = tap == oscira::MonitorSource::oscillatorA || tap == oscira::MonitorSource::oscillatorB;
+    synthesiser.monitorOscillator(oscillator ? capture.get() : nullptr, tapToken);
     synthesiser.renderNextBlock(audio, midi, 0, audio.getNumSamples());
     if (reading != nullptr && synthesiser.block.observed())
     {
@@ -84,7 +96,9 @@ void StratumProcessor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiB
                     ? reading->voice.amp.value : reading->voice.filterEnvelope.value;
         telemetry.publish();
     }
+    if (tap == oscira::MonitorSource::preFx) captureBus();
     effects.process(audio, settings.effects, synthesiser.engine.tempo());
+    if (tap == oscira::MonitorSource::postFx) captureBus();
     // Leave the original eight-voice sine engine's peak range linear.
     for (int channel = 0; channel < audio.getNumChannels(); ++channel)
     {
@@ -97,9 +111,10 @@ void StratumProcessor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiB
         }
     }
 
-    if (capture->requested() && audio.getNumChannels() > 0)
-        capture->capture(audio.getReadPointer(0), audio.getNumChannels() > 1 ? audio.getReadPointer(1) : nullptr,
-                        static_cast<std::size_t>(audio.getNumSamples()));
+    if (tap == oscira::MonitorSource::finalOutput) captureBus();
+    if (finalMeter.requested() && audio.getNumChannels() > 0)
+        finalMeter.capture(audio.getReadPointer(0), audio.getNumChannels() > 1 ? audio.getReadPointer(1) : nullptr,
+                           audio.getNumSamples());
 
     midi.clear();
 }

@@ -107,6 +107,7 @@ void SynthVoice::renderNextBlock(juce::AudioBuffer<float>& output, int startSamp
         const auto a = oscillators[0].nextSample(pitchRatios[0].getNextValue());
         const auto b = oscillators[1].nextSample(pitchRatios[1].getNextValue());
         const auto filtered = filter.process(a + b, filterEnvelope, cutoffModulation.getNextValue());
+        modulationBlock.observeOscillators(sample, a, b);
         const auto value = filtered * (amplitudeEnvelope * velocityGain) * gainModulation.getNextValue();
 
         for (int channel = 0; channel < output.getNumChannels(); ++channel)

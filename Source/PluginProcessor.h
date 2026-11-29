@@ -3,6 +3,7 @@
 #include "SynthVoice.h"
 #include "PatchState.h"
 #include "AnalysisCapture.h"
+#include "FinalMeter.h"
 
 class StratumProcessor final : public juce::AudioProcessor
 {
@@ -33,6 +34,7 @@ public:
 
     double getPreviewSampleRate() const noexcept { return previewSampleRate.load(std::memory_order_relaxed); }
     oscira::AnalysisCapture& analysisCapture() noexcept { return *capture; }
+    oscira::FinalMeter& finalOutputMeter() noexcept { return finalMeter; }
     oscira::ModulationTelemetry& modulationTelemetry() noexcept { return telemetry; }
     Parameters parameters;
     PatchState patch { parameters };
@@ -44,6 +46,7 @@ private:
     std::uint64_t voiceTriggers = 0;
     ModulatedSynthesiser synthesiser;
     oscira::ModulationTelemetry telemetry;
+    oscira::FinalMeter finalMeter;
     EffectsRack effects;
     std::unique_ptr<oscira::AnalysisCapture> capture = std::make_unique<oscira::AnalysisCapture>();
 };

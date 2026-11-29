@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(OSCIRA VERSION 0.6.3 LANGUAGES C CXX)
+project(OSCIRA VERSION 0.6.4 LANGUAGES C CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Oscira requires a Windows x64 toolchain.")
@@ -49,6 +49,7 @@ target_sources(STRATUM PRIVATE
     Source/PresetBrowser.cpp
     Source/SynthesisPanel.cpp
     Source/AnalysisCapture.cpp
+    Source/FinalMeter.cpp
     Source/OutputAnalysis.cpp
     Source/AnalysisPanel.cpp
     Source/PluginProcessor.cpp

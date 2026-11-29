@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Lfo.h"
+#include "AnalysisCapture.h"
 
 enum class ModSource { off, lfo1, lfo2, amplitudeEnvelope, filterEnvelope, count };
 enum class ModDestination { off, cutoff, oscillatorAPitch, oscillatorBPitch, amplitude, count };
@@ -59,6 +60,18 @@ public:
 
 private:
     friend class ModulationEngine;
+    friend class ModulatedSynthesiser;
+    float* oscillatorSum = nullptr;
+    oscira::MonitorSource oscillatorSource = oscira::MonitorSource::off;
+
+public:
+    void observeOscillators(int sample, float a, float b) const noexcept
+    {
+        if (oscillatorSum != nullptr)
+            oscillatorSum[sample - start] += oscillatorSource == oscira::MonitorSource::oscillatorA ? a : b;
+    }
+
+private:
     oscira::ModulationReading* pending = nullptr;
     int lastSample = -1, sampleToObserve = -1;
     int start = 0;
@@ -92,8 +105,16 @@ class ModulatedSynthesiser final : public juce::Synthesiser
 public:
     ModulationEngine engine;
     ModulationBlock block;
+    void monitorOscillator(oscira::AnalysisCapture* capture, std::uint64_t token) noexcept
+    {
+        oscillatorCapture = capture;
+        oscillatorToken = token;
+    }
 
 private:
+    oscira::AnalysisCapture* oscillatorCapture = nullptr;
+    std::uint64_t oscillatorToken = 0;
+    std::array<float, ModulationBlock::capacity> oscillatorScratch {};
     using juce::Synthesiser::renderVoices;
     void renderVoices(juce::AudioBuffer<float>&, int start, int count) override;
 };
