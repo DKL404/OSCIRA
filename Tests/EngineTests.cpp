@@ -4,6 +4,7 @@
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivstmessage.h"
 #include "pluginterfaces/vst/ivstevents.h"
+#include "pluginterfaces/vst/ivstparameterchanges.h"
 
 #include <cmath>
 #include <iostream>
@@ -15,6 +16,8 @@ void testModulationEngine();
 void testEffectsEngine();
 void testProductionEditor();
 int renderProductionEditor(const juce::File&);
+int renderAnalysisPrototypes(const juce::File&);
+void testOutputAnalysis();
 int verifyStratumPresets(const juce::File&);
 
 namespace
@@ -215,7 +218,54 @@ public:
     Steinberg::tresult PLUGIN_API addEvent(vst::Event&) override { return Steinberg::kNotImplemented; }
 };
 
-std::vector<float> renderBypassedModule(vst::IComponent& component)
+class EffectAutomation final : public vst::IParameterChanges
+{
+    class Queue final : public vst::IParamValueQueue
+    {
+    public:
+        vst::ParamID id = 0;
+        double value = 1.0;
+        Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID, void** result) override
+        { *result = nullptr; return Steinberg::kNoInterface; }
+        Steinberg::uint32 PLUGIN_API addRef() override { return 1; }
+        Steinberg::uint32 PLUGIN_API release() override { return 1; }
+        vst::ParamID PLUGIN_API getParameterId() override { return id; }
+        int32 PLUGIN_API getPointCount() override { return 1; }
+        Steinberg::tresult PLUGIN_API getPoint(int32 index, int32& offset, vst::ParamValue& result) override
+        {
+            if (index != 0) return Steinberg::kInvalidArgument;
+            offset = 0;
+            result = value;
+            return Steinberg::kResultOk;
+        }
+        Steinberg::tresult PLUGIN_API addPoint(int32, vst::ParamValue, int32&) override
+        { return Steinberg::kNotImplemented; }
+    };
+
+public:
+    explicit EffectAutomation(const std::array<vst::ParamID, 69>& ids)
+    {
+        constexpr std::array<size_t, 6> indices { 46, 51, 56, 63, 58, 65 };
+        for (size_t i = 0; i < queues.size(); ++i)
+        {
+            queues[i].id = ids[indices[i]];
+            queues[i].value = i < 4 ? 1.0 : 0.85;
+        }
+    }
+    Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID, void** result) override
+    { *result = nullptr; return Steinberg::kNoInterface; }
+    Steinberg::uint32 PLUGIN_API addRef() override { return 1; }
+    Steinberg::uint32 PLUGIN_API release() override { return 1; }
+    int32 PLUGIN_API getParameterCount() override { return static_cast<int32>(queues.size()); }
+    vst::IParamValueQueue* PLUGIN_API getParameterData(int32 index) override
+    { return juce::isPositiveAndBelow(index, getParameterCount()) ? &queues[static_cast<size_t>(index)] : nullptr; }
+    vst::IParamValueQueue* PLUGIN_API addParameterData(const vst::ParamID&, int32&) override { return nullptr; }
+
+private:
+    std::array<Queue, 6> queues;
+};
+
+std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChanges* automation)
 {
     using namespace Steinberg;
     vst::IAudioProcessor* raw = nullptr;
@@ -232,7 +282,8 @@ std::vector<float> renderBypassedModule(vst::IComponent& component)
             && audio->setProcessing(true) == kResultOk, "Could not start VST3 rendering");
 
     std::vector<float> samples;
-    samples.reserve(6 * blockSize);
+    const int blocks = automation == nullptr ? 3 : 48;
+    samples.reserve(static_cast<size_t>(blocks * 2 * blockSize));
     std::array<float, blockSize> left {}, right {};
     float* pointers[] { left.data(), right.data() };
     vst::AudioBusBuffers output;
@@ -247,8 +298,9 @@ std::vector<float> renderBypassedModule(vst::IComponent& component)
     render.outputs = &output;
     render.inputEvents = &notes;
 
-    for (int block = 0; block < 3; ++block)
+    for (int block = 0; block < blocks; ++block)
     {
+        render.inputParameterChanges = block == 0 ? automation : nullptr;
         notes.count = block < 2 ? static_cast<int32>(notes.events.size()) : 0;
         for (int i = 0; i < notes.count; ++i)
         {
@@ -280,7 +332,7 @@ std::vector<float> renderBypassedModule(vst::IComponent& component)
     return samples;
 }
 
-std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool legacy, std::vector<float>& rendered)
+std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool legacy, std::vector<float>& rendered, std::vector<float>& wet)
 {
     using namespace Steinberg;
     using namespace Steinberg::Vst;
@@ -349,6 +401,7 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
         constexpr std::array steps { 3, 6, 24, 200, 100, 3, 6, 24, 200, 100, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 1, 14, 3, 0, 0, 0, 1, 14, 4, 4, 0, 4, 4, 0, 4, 4, 0, 4, 4, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 1, 14, 0, 1, 0, 0, 0, 0, 0 };
         constexpr std::array defaults { 0.0, 0.5, 0.5, 0.5, 1.0, 0.0, 0.5, 0.5, 0.5, 0.0 };
         std::array<bool, names.size()> found {};
+        std::array<ParamID, names.size()> idsByName {};
         size_t legacyIndex = 0;
         const auto expectedCount = legacy ? legacyIds.size() : names.size();
         for (int32 index = 0; index < controller->getParameterCount(); ++index)
@@ -372,9 +425,14 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
                                          + ": steps=" + std::to_string(info.stepCount)
                                          + ", default=" + std::to_string(info.defaultNormalizedValue));
             found[i] = true;
+            idsByName[i] = info.id;
         }
 
-        rendered = renderBypassedModule(*component);
+        rendered = renderModule(*component, nullptr);
+        EffectAutomation automation(idsByName);
+        wet = renderModule(*component, &automation);
+        require(wet.size() > rendered.size() && !std::equal(rendered.begin(), rendered.begin() + 3072, wet.begin()),
+                "Compiled effect automation did not change the output");
         controllerConnection->disconnect(componentConnection.get());
         controller->terminate();
         component->terminate();
@@ -396,6 +454,8 @@ int main(int argc, char* argv[])
             return renderProductionEditor(juce::File(argv[2]));
         if (argc == 3 && juce::String(argv[1]) == "--verify-stratum-presets")
             return verifyStratumPresets(juce::File(argv[2]));
+        if (argc == 3 && juce::String(argv[1]) == "--render-live-prototypes")
+            return renderAnalysisPrototypes(juce::File(argv[2]));
         require(argc == 2 || argc == 3, "Expected the VST3 binary path and optional STRATUM v0.6.1 baseline");
         testOscillators();
         std::cout << "PASS: waveform shapes, alias reduction, tuning and automation smoothing\n";
@@ -405,18 +465,22 @@ int main(int argc, char* argv[])
         testModulationEngine();
         testEffectsEngine();
         testProductionEditor();
-        std::vector<float> currentAudio;
-        const auto legacyIds = testVst3(argv[1], false, currentAudio);
+        testOutputAnalysis();
+        std::vector<float> currentAudio, currentWet;
+        const auto legacyIds = testVst3(argv[1], false, currentAudio, currentWet);
         std::cout << "PASS: compiled VST3 MIDI input bus and 69 controls with correct automation flags and steps\n";
         if (argc == 3)
         {
-            std::vector<float> legacyAudio;
-            require(legacyIds == testVst3(argv[2], true, legacyAudio), "A STRATUM v0.6.1 VST3 automation ID changed");
+            std::vector<float> legacyAudio, legacyWet;
+            require(legacyIds == testVst3(argv[2], juce::File(argv[2]).getFileNameWithoutExtension() != "Oscira", legacyAudio, legacyWet), "A STRATUM v0.6.1 VST3 automation ID changed");
             require(currentAudio.size() == legacyAudio.size()
                     && std::memcmp(currentAudio.data(), legacyAudio.data(), currentAudio.size() * sizeof(float)) == 0,
                     "VST3 audio changed with all effects bypassed");
-            std::cout << "PASS: compiled STRATUM v0.6.1 and Oscira v0.6.1.1 renders match bit for bit\n";
-            std::cout << "PASS: 69 VST3 automation IDs match the accepted STRATUM v0.6.1 binary\n";
+            require(currentWet.size() == legacyWet.size()
+                    && std::memcmp(currentWet.data(), legacyWet.data(), currentWet.size() * sizeof(float)) == 0,
+                    "VST3 audio changed with all four effects and long tails");
+            std::cout << "PASS: compiled baseline and candidate dry and all-effects renders match bit for bit\n";
+            std::cout << "PASS: 69 VST3 automation IDs match the accepted baseline binary\n";
         }
     }
     catch (const std::exception& error)

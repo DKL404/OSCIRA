@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(OSCIRA VERSION 0.6.1.1 LANGUAGES C CXX)
+project(OSCIRA VERSION 0.6.2 LANGUAGES C CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Oscira requires a Windows x64 toolchain.")
@@ -80,11 +80,11 @@ target_link_libraries(STRATUM PRIVATE
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(STRATUM_EngineTests Tests/EngineTests.cpp Tests/VoiceTests.cpp Tests/ModulationTests.cpp Tests/EffectsTests.cpp Tests/EditorTests.cpp)
+    add_executable(STRATUM_EngineTests Tests/EngineTests.cpp Tests/VoiceTests.cpp Tests/ModulationTests.cpp Tests/EffectsTests.cpp Tests/EditorTests.cpp Tests/AnalysisTests.cpp Tests/AnalysisPrototype.cpp)
     target_compile_features(STRATUM_EngineTests PRIVATE cxx_std_17)
     target_include_directories(STRATUM_EngineTests PRIVATE Source $<TARGET_PROPERTY:STRATUM,INCLUDE_DIRECTORIES>)
     target_compile_definitions(STRATUM_EngineTests PRIVATE $<TARGET_PROPERTY:STRATUM,COMPILE_DEFINITIONS>)
-    target_link_libraries(STRATUM_EngineTests PRIVATE STRATUM juce::juce_recommended_warning_flags)
+    target_link_libraries(STRATUM_EngineTests PRIVATE STRATUM StratumFonts juce::juce_recommended_warning_flags)
     target_include_directories(STRATUM_EngineTests SYSTEM PRIVATE
         "${juce_SOURCE_DIR}/modules/juce_audio_processors_headless/format_types/VST3_SDK")
     add_dependencies(STRATUM_EngineTests STRATUM_VST3)
