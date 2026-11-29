@@ -82,7 +82,7 @@ target_link_libraries(STRATUM PRIVATE
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(STRATUM_EngineTests Tests/EngineTests.cpp Tests/VoiceTests.cpp Tests/ModulationTests.cpp Tests/EffectsTests.cpp Tests/EditorTests.cpp Tests/AnalysisTests.cpp Tests/AnalysisPrototype.cpp Tests/LiveEditorTests.cpp)
+    add_executable(STRATUM_EngineTests Tests/EngineTests.cpp Tests/VoiceTests.cpp Tests/ModulationTests.cpp Tests/EffectsTests.cpp Tests/EditorTests.cpp Tests/AnalysisTests.cpp Tests/AnalysisPrototype.cpp Tests/LiveEditorTests.cpp Tests/TelemetryTests.cpp)
     target_compile_features(STRATUM_EngineTests PRIVATE cxx_std_17)
     target_include_directories(STRATUM_EngineTests PRIVATE Source $<TARGET_PROPERTY:STRATUM,INCLUDE_DIRECTORIES>)
     target_compile_definitions(STRATUM_EngineTests PRIVATE $<TARGET_PROPERTY:STRATUM,COMPILE_DEFINITIONS>)

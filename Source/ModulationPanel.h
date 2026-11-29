@@ -8,6 +8,7 @@ public:
     explicit ModulationPanel(Parameters&);
     void paint(juce::Graphics&) override;
     void resized() override;
+    void showTelemetry(const oscira::ModulationReading*);
 
 private:
     struct Selector
@@ -36,6 +37,7 @@ private:
         Control amount;
     };
 
+    std::optional<oscira::ModulationReading> telemetry;
     std::array<LfoControls, ModulationSettings::lfoCount> lfos;
     std::array<RouteControls, ModulationSettings::routeCount> routes;
 };

@@ -183,6 +183,20 @@ public:
         g.drawEllipse(cap.reduced(6.0f), 0.6f);
         g.setColour(theme::platinum);
         g.drawLine({ point(angle, r * 0.38f), point(angle, r * 0.77f) }, 2.0f);
+        const auto& props = slider.getProperties();
+        const auto marker = [&](const char* key)
+        {
+            const auto value = juce::jlimit(slider.getMinimum(), slider.getMaximum(), static_cast<double>(props[key]));
+            return first + (last - first) * static_cast<float>(slider.valueToProportionOfLength(value));
+        };
+        if (props.contains("modMin"))
+            arc(r + 8, marker("modMin"), marker("modMax"), theme::purple.withAlpha(0.45f), 1.7f);
+        if (props.contains("modNow"))
+        {
+            const auto p = point(marker("modNow"), r + 8);
+            g.setColour(theme::purple);
+            g.fillEllipse(p.x - 3, p.y - 3, 6, 6);
+        }
     }
 };
 

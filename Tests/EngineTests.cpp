@@ -4,6 +4,7 @@
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivstmessage.h"
 #include "pluginterfaces/vst/ivstevents.h"
+#include "pluginterfaces/gui/iplugview.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 
 #include <cmath>
@@ -18,6 +19,10 @@ void testProductionEditor();
 int renderProductionEditor(const juce::File&);
 int renderAnalysisPrototypes(const juce::File&);
 void testOutputAnalysis();
+void testModulationTelemetry();
+void testProductionModulation();
+int renderProductionModulation(const juce::File&);
+int profileProductionModulation();
 void testProductionLive();
 int renderProductionLive(const juce::File&);
 int profileProductionLive();
@@ -248,11 +253,12 @@ class EffectAutomation final : public vst::IParameterChanges
 public:
     explicit EffectAutomation(const std::array<vst::ParamID, 69>& ids)
     {
-        constexpr std::array<size_t, 6> indices { 46, 51, 56, 63, 58, 65 };
+        constexpr std::array<size_t, 15> indices { 46, 51, 56, 63, 58, 65, 34, 35, 36, 37, 38, 39, 40, 41, 42 };
+        constexpr std::array<double, 15> values { 1, 1, 1, 1, 0.85, 0.85, 0.25, 0.5, 0.82, 0.25, 0.5, 0.29, 0.75, 1, 0.37 };
         for (size_t i = 0; i < queues.size(); ++i)
         {
             queues[i].id = ids[indices[i]];
-            queues[i].value = i < 4 ? 1.0 : 0.85;
+            queues[i].value = values[i];
         }
     }
     Steinberg::tresult PLUGIN_API queryInterface(const Steinberg::TUID, void** result) override
@@ -265,7 +271,7 @@ public:
     vst::IParamValueQueue* PLUGIN_API addParameterData(const vst::ParamID&, int32&) override { return nullptr; }
 
 private:
-    std::array<Queue, 6> queues;
+    std::array<Queue, 15> queues;
 };
 
 std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChanges* automation)
@@ -335,7 +341,7 @@ std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChang
     return samples;
 }
 
-std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool legacy, std::vector<float>& rendered, std::vector<float>& wet)
+std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool legacy, std::vector<float>& rendered, std::vector<float>& wet, bool showEditor = false)
 {
     using namespace Steinberg;
     using namespace Steinberg::Vst;
@@ -431,11 +437,27 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
             idsByName[i] = info.id;
         }
 
+        juce::Component host;
+        std::unique_ptr<IPlugView, decltype(release)> view(nullptr, release);
+        if (showEditor)
+        {
+            host.addToDesktop(juce::ComponentPeer::windowIsTemporary | juce::ComponentPeer::windowIgnoresKeyPresses);
+            host.setBounds(-20000, -20000, 1120, 740);
+            host.setVisible(true);
+            view.reset(controller->createView(ViewType::kEditor));
+            require(view != nullptr && view->attached(host.getWindowHandle(), kPlatformTypeHWND) == kResultOk,
+                    "Compiled VST3 production editor did not attach");
+        }
         rendered = renderModule(*component, nullptr);
         EffectAutomation automation(idsByName);
         wet = renderModule(*component, &automation);
         require(wet.size() > rendered.size() && !std::equal(rendered.begin(), rendered.begin() + 3072, wet.begin()),
                 "Compiled effect automation did not change the output");
+        if (view != nullptr)
+        {
+            require(view->removed() == kResultOk, "Compiled VST3 editor failed to detach");
+            view.reset();
+        }
         controllerConnection->disconnect(componentConnection.get());
         controller->terminate();
         component->terminate();
@@ -457,6 +479,10 @@ int main(int argc, char* argv[])
             return renderProductionEditor(juce::File(argv[2]));
         if (argc == 3 && juce::String(argv[1]) == "--verify-stratum-presets")
             return verifyStratumPresets(juce::File(argv[2]));
+        if (argc == 2 && juce::String(argv[1]) == "--profile-production-modulation")
+            return profileProductionModulation();
+        if (argc == 3 && juce::String(argv[1]) == "--render-production-modulation")
+            return renderProductionModulation(juce::File(argv[2]));
         if (argc == 2 && juce::String(argv[1]) == "--profile-production-live")
             return profileProductionLive();
         if (argc == 3 && juce::String(argv[1]) == "--render-production-live")
@@ -474,6 +500,8 @@ int main(int argc, char* argv[])
         testProductionEditor();
         testOutputAnalysis();
         testProductionLive();
+        testModulationTelemetry();
+        testProductionModulation();
         std::vector<float> currentAudio, currentWet;
         const auto legacyIds = testVst3(argv[1], false, currentAudio, currentWet);
         std::cout << "PASS: compiled VST3 MIDI input bus and 69 controls with correct automation flags and steps\n";
@@ -487,7 +515,13 @@ int main(int argc, char* argv[])
             require(currentWet.size() == legacyWet.size()
                     && std::memcmp(currentWet.data(), legacyWet.data(), currentWet.size() * sizeof(float)) == 0,
                     "VST3 audio changed with all four effects and long tails");
-            std::cout << "PASS: compiled baseline and candidate dry and all-effects renders match bit for bit\n";
+            std::vector<float> editorAudio, editorWet;
+            require(testVst3(argv[1], false, editorAudio, editorWet, true) == legacyIds
+                    && editorAudio.size() == legacyAudio.size() && editorWet.size() == legacyWet.size()
+                    && std::memcmp(editorAudio.data(), legacyAudio.data(), legacyAudio.size() * sizeof(float)) == 0
+                    && std::memcmp(editorWet.data(), legacyWet.data(), legacyWet.size() * sizeof(float)) == 0,
+                    "VST3 editor-open renders changed against the accepted baseline");
+            std::cout << "PASS: compiled baseline and candidate dry and all-effects plus active modulation renders match bit for bit with editor closed and attached\n";
             std::cout << "PASS: 69 VST3 automation IDs match the accepted baseline binary\n";
         }
     }

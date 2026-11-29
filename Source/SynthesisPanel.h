@@ -8,8 +8,10 @@ public:
     explicit SynthesisPanel(Parameters&);
     ~SynthesisPanel() override;
     void resized() override;
+    void paint(juce::Graphics&) override;
     void setPreviewSampleRate(double);
     void showAssignments(const ModulationSettings&);
+    void showTelemetry(const oscira::ModulationReading*);
 
 private:
     struct Content;

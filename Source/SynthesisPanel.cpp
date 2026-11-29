@@ -77,6 +77,15 @@ void bindSelector(juce::ComboBox& selector, Parameters& parameters, const char* 
     selector.addItemList(parameter->choices, 1);
 }
 
+void marks(juce::Slider& slider, double low, double high, std::optional<double> current)
+{
+    auto& props = slider.getProperties();
+    const bool changedLow = high > low ? props.set("modMin", low) : props.remove("modMin");
+    const bool changedHigh = high > low ? props.set("modMax", high) : props.remove("modMax");
+    const bool changedCurrent = current ? props.set("modNow", *current) : props.remove("modNow");
+    if (changedLow || changedHigh || changedCurrent) slider.repaint();
+}
+
 class Module : public juce::Component
 {
 public:
@@ -128,7 +137,26 @@ public:
         controls.setBounds(12, 160, getWidth() - 24, getHeight() - 170);
     }
 
+public:
+    void telemetry(float range, const oscira::VoiceReading* voice, size_t index)
+    {
+        auto& knob = controls[1];
+        const auto base = knob.getValue();
+        const auto delta = voice ? 12.0 * std::log2(voice->matrixPitchRatio[index]) : 0.0;
+        const bool active = voice && (range > 0 || delta != 0);
+        marks(knob, base - range, base + range, active ? std::optional<double>(base + delta) : std::nullopt);
+        const auto next = active ? juce::String(voice->pitchHz[index], 1) + " Hz / " + juce::String(delta, 1) + " st"
+                                 : juce::String();
+        if (caption != next) { caption = next; repaint(142, 40, getWidth() - 155, 22); }
+    }
+
+    void paintOverChildren(juce::Graphics& g) override
+    {
+        print(g, caption, {142, 41, getWidth() - 161, 18}, 13, theme::purple, true, juce::Justification::centredRight);
+    }
+
 private:
+    juce::String caption;
     juce::ComboBox selector;
     WaveDisplay display;
     KnobBank controls;
@@ -192,6 +220,36 @@ public:
         }
     }
 
+    void telemetry(float range, const oscira::VoiceReading* voice, double rate, bool available)
+    {
+        auto& knob = controls[0];
+        const auto base = knob.getValue();
+        const bool next = voice && !voice->filter.bypassed;
+        const auto hz = next ? std::atan(voice->filter.coefficient) * rate / juce::MathConstants<double>::pi : 0.0;
+        marks(knob, base * std::exp2(-range), base * std::exp2(range), next ? std::optional<double>(hz) : std::nullopt);
+        auto label = next ? "Coefficient snapshot / " + juce::String(hz, 0) + " Hz"
+                          : juce::String(voice ? "Bypass" : available ? "Idle" : "Waiting");
+        if (next && (!effectiveVisible || rate != effectiveRate || coefficients.coefficient != voice->filter.coefficient
+                     || coefficients.damping != voice->filter.damping || coefficients.mix != voice->filter.mix))
+        {
+            effectiveRate = rate;
+            coefficients = voice->filter;
+            for (size_t i = 0; i < effective.size(); ++i)
+            {
+                const auto frequency = 20.0 * std::pow(std::min(20000.0, rate * 0.45) / 20.0,
+                                                        static_cast<double>(i) / (effective.size() - 1));
+                effective[i] = juce::Decibels::gainToDecibels(static_cast<float>(effectiveFilterPreviewGain(frequency, rate, coefficients)), -80.0f);
+            }
+            repaint(13, 38, getWidth() - 26, 111);
+        }
+        if (effectiveVisible != next || effectiveLabel != label)
+        {
+            effectiveVisible = next;
+            effectiveLabel = label;
+            repaint(13, 38, getWidth() - 26, 111);
+        }
+    }
+
     ~FilterModule() override { finishGesture(); }
 
     void mouseDown(const juce::MouseEvent& event) override
@@ -237,6 +295,20 @@ public:
         }
         g.setColour(theme::mint);
         g.strokePath(trace, juce::PathStrokeType(1.7f));
+        if (effectiveVisible)
+        {
+            juce::Path overlay;
+            for (size_t i = 0; i < effective.size(); ++i)
+            {
+                const auto x = plot.getX() + plot.getWidth() * static_cast<float>(i) / static_cast<float>(effective.size() - 1);
+                const auto y = plot.getY() + plot.getHeight() * juce::jlimit(0.0f, 1.0f, (12.0f - effective[i]) / 60.0f);
+                if (i == 0) overlay.startNewSubPath(x, y); else overlay.lineTo(x, y);
+            }
+            g.setColour(theme::purple);
+            g.strokePath(overlay, juce::PathStrokeType(1.5f));
+        }
+        print(g, effectiveLabel, {25, 42, getWidth() - 51, 19}, 12, effectiveVisible ? theme::purple : theme::steel,
+              true, juce::Justification::centredRight);
         const auto cutoff = static_cast<float>(controlsValue);
         const auto ratio = juce::jlimit(0.0f, 1.0f, std::log(cutoff / 20.0f) / std::log(maxFrequency() / 20.0f));
         g.setColour(theme::mint.withAlpha(0.40f));
@@ -277,7 +349,11 @@ private:
     juce::ParameterAttachment cutoffGesture, resonanceGesture;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
     bool dragging = false;
-    std::array<float, 130> spectrum {};
+    std::array<float, 130> spectrum {}, effective {};
+    oscira::FilterReading coefficients;
+    double effectiveRate = 0;
+    bool effectiveVisible = false;
+    juce::String effectiveLabel;
     float controlsValue = 1850;
     double previewRate = 0.0;
     double rateForGraph() const { return previewRate > 0.0 ? previewRate : 48000.0; }
@@ -287,7 +363,7 @@ class EnvelopeModule final : public Module
 {
 public:
     EnvelopeModule(Parameters& parameters, const char* title, bool amplitude)
-        : Module(title),
+        : Module(title), isAmplitude(amplitude),
           controls(parameters, { { "Attack", Parameters::id(amplitude ? Parameters::ampAttack : Parameters::filterAttack) },
                                  { "Decay", Parameters::id(amplitude ? Parameters::ampDecay : Parameters::filterDecay) },
                                  { "Sustain", Parameters::id(amplitude ? Parameters::ampSustain : Parameters::filterSustain) },
@@ -299,6 +375,22 @@ public:
     }
 
     void resized() override { controls.setBounds(graphWidth(), 37, getWidth() - graphWidth() - 10, 85); }
+
+    void telemetry(const oscira::VoiceReading* voice, bool available, float range)
+    {
+        const auto reading = !voice ? oscira::EnvelopeReading {} : isAmplitude ? voice->amp : voice->filterEnvelope;
+        const auto next = voice ? juce::MidiMessage::getMidiNoteName(voice->note, true, true, 4) + " / MIDI "
+                                + juce::String(voice->note) : juce::String(available ? "Idle" : "Waiting");
+        const auto gain = voice ? voice->matrixGain : -1.0f;
+        if (live.stage == reading.stage && live.value == reading.value && live.remaining == reading.remaining
+            && live.duration == reading.duration && live.start == reading.start && note == next
+            && matrixGain == gain && matrixRange == range) return;
+        live = reading;
+        note = next;
+        matrixGain = gain;
+        matrixRange = range;
+        repaint();
+    }
 
     void paint(juce::Graphics& g) override
     {
@@ -329,6 +421,39 @@ public:
         }
         g.setColour(theme::mint);
         g.strokePath(trace, juce::PathStrokeType(1.65f));
+        constexpr std::array<const char*, 5> stages {"Idle", "Attack", "Decay", "Sustain", "Release"};
+        const auto stage = static_cast<size_t>(live.stage);
+        if (stage != 0)
+        {
+            const std::array<float, 5> starts {0, 0, settings.attackMs, settings.attackMs + settings.decayMs, static_cast<float>(hold)};
+            const std::array<float, 5> widths {0, settings.attackMs, settings.decayMs, 160.0f, settings.releaseMs};
+            const auto progress = live.duration > 0 ? 1.0f - static_cast<float>(live.remaining) / static_cast<float>(live.duration) : 1.0f;
+            const auto x = plot.getX() + plot.getWidth() * (starts[stage] + widths[stage] * progress) / static_cast<float>(total);
+            const auto y = [&](float v) { return plot.getBottom() - plot.getHeight() * v * 0.90f; };
+            g.setColour(theme::purple.withAlpha(0.45f));
+            g.drawVerticalLine(juce::roundToInt(x), plot.getY(), plot.getBottom());
+            if (live.stage == oscira::EnvelopeReading::Stage::release)
+                g.drawLine(plot.getX() + plot.getWidth() * static_cast<float>(hold) / static_cast<float>(total),
+                           y(live.start), plot.getRight(), y(live.target), 1.2f);
+            g.setColour(theme::purple);
+            g.fillEllipse(x - 3, y(live.value) - 3, 6, 6);
+        }
+        const auto caption = stage == 0 ? note : note + " / " + stages[stage] + " " + juce::String(live.value, 2);
+        print(g, caption, {getWidth() / 2 - 28, 7, getWidth() / 2 + 12, 24},
+              13, stage != 0 ? theme::purple : theme::steel, true, juce::Justification::centredRight);
+        if (isAmplitude && (matrixRange > 0 || (matrixGain >= 0 && matrixGain != 1)))
+        {
+            const auto angle = [](float gain) { return (gain - 1.0f) * juce::MathConstants<float>::halfPi; };
+            juce::Path arc;
+            arc.addCentredArc(30, 128, 8, 8, 0, angle(std::max(0.0f, 1 - matrixRange)), angle(std::min(2.0f, 1 + matrixRange)), true);
+            g.setColour(theme::purple.withAlpha(0.44f));
+            g.strokePath(arc, juce::PathStrokeType(1.5f));
+            g.setColour(theme::purple);
+            if (matrixGain >= 0)
+                g.fillEllipse(28 + 8 * std::sin(angle(matrixGain)), 126 - 8 * std::cos(angle(matrixGain)), 4, 4);
+            print(g, matrixGain >= 0 ? "Matrix gain x" + juce::String(matrixGain, 2) : "Matrix gain --",
+                  {44, 117, 155, 17}, 12, theme::purple, true);
+        }
         const auto releaseX = plot.getX() + plot.getWidth() * static_cast<float>(hold) / static_cast<float>(total);
         g.setColour(theme::steel.withAlpha(0.55f));
         g.drawVerticalLine(juce::roundToInt(releaseX), plot.getY(), plot.getBottom());
@@ -338,6 +463,10 @@ public:
     }
 
 private:
+    const bool isAmplitude;
+    oscira::EnvelopeReading live;
+    juce::String note;
+    float matrixGain = -1, matrixRange = 0;
     int graphWidth() const { return getWidth() * 45 / 100; }
     float value(size_t index) { return static_cast<float>(controls[index].getValue()); }
     KnobBank controls;
@@ -350,6 +479,8 @@ struct SynthesisPanel::Content
 {
     explicit Content(Parameters& p) : a(p, "Oscillator A", 0), b(p, "Oscillator B", 1),
         filter(p), envelope(p, "Amplitude Envelope", true), filterEnvelope(p, "Filter Envelope", false) {}
+    std::array<float, 4> ranges {};
+    juce::String representative;
     OscillatorModule a, b;
     FilterModule filter;
     EnvelopeModule envelope, filterEnvelope;
@@ -390,9 +521,39 @@ void SynthesisPanel::showAssignments(const ModulationSettings& settings)
         for (const auto& route : settings.routes)
             if (route.source != ModSource::off && route.destination == destination)
                 range += std::abs(route.amount) * scale;
+        content->ranges[static_cast<size_t>(destination) - 1] = range;
         module.showAssignment(range > 0.0f, range, unit);
     };
     indicate(content->a, ModDestination::oscillatorAPitch, 12.0f, " st");
     indicate(content->b, ModDestination::oscillatorBPitch, 12.0f, " st");
     indicate(content->filter, ModDestination::cutoff, 4.0f, " oct");
+    float gain = 0;
+    for (const auto& route : settings.routes)
+        if (route.source != ModSource::off && route.destination == ModDestination::amplitude)
+            gain += std::abs(route.amount);
+    content->ranges[3] = gain;
+}
+
+void SynthesisPanel::paint(juce::Graphics& g)
+{
+    dark::print(g, content->representative, {15, getHeight() - 22, getWidth() - 30, 20}, 13, dark::theme::steel, true);
+}
+
+void SynthesisPanel::showTelemetry(const oscira::ModulationReading* reading)
+{
+    const auto* voice = reading && reading->voice.note >= 0 ? &reading->voice : nullptr;
+    const auto next = voice ? "Representative voice: " + juce::MidiMessage::getMidiNoteName(voice->note, true, true, 4)
+                                + " / MIDI " + juce::String(voice->note)
+                            : juce::String(reading ? "Representative voice: idle" : "Representative voice: waiting");
+    if (next != content->representative)
+    {
+        content->representative = next;
+        repaint(0, getHeight() - 22, getWidth(), 22);
+    }
+    const auto& range = content->ranges;
+    content->a.telemetry(range[1], voice, 0);
+    content->b.telemetry(range[2], voice, 1);
+    content->filter.telemetry(range[0], voice, reading ? reading->rate : 0.0, reading != nullptr);
+    content->envelope.telemetry(voice, reading != nullptr, range[3]);
+    content->filterEnvelope.telemetry(voice, reading != nullptr, 0);
 }

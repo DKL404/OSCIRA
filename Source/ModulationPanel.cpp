@@ -81,6 +81,14 @@ ModulationPanel::ModulationPanel(Parameters& parameters)
     }
 }
 
+void ModulationPanel::showTelemetry(const oscira::ModulationReading* reading)
+{
+    if (!reading && !telemetry) return;
+    if (reading) telemetry = *reading; else telemetry.reset();
+    repaint(0, 0, getWidth(), 102);
+    repaint(0, 255, getWidth(), 197);
+}
+
 void ModulationPanel::paint(juce::Graphics& g)
 {
     for (int index = 0; index < static_cast<int>(lfos.size()); ++index)
@@ -99,19 +107,44 @@ void ModulationPanel::paint(juce::Graphics& g)
         g.setColour(steel.withAlpha(0.3f));
         g.drawHorizontalLine(66, graph.getX() + 8.0f, graph.getRight() - 8.0f);
         const auto waveform = static_cast<LfoWaveform>(juce::jmax(0, lfos[static_cast<size_t>(index)].waveform.box.getSelectedId() - 1));
+        const auto* live = telemetry ? &telemetry->lfos[static_cast<size_t>(index)] : nullptr;
+        const auto evaluate = [&](double phase)
+        {
+            if (!live) return Lfo::shape(waveform, phase);
+            float output = 0;
+            for (size_t wave = 0; wave < live->blend.size(); ++wave)
+                if (live->blend[wave] > 0)
+                    output += live->blend[wave] * Lfo::shape(static_cast<LfoWaveform>(wave), phase, live->edge);
+            return output * live->depth;
+        };
         juce::Path path;
         for (int i = 0; i <= 128; ++i)
         {
             const auto phase = i / 129.0;
-            const auto y = 66.0f - 24.0f * Lfo::shape(waveform, phase);
+            const auto y = 66.0f - 24.0f * evaluate(phase);
             const auto pointX = graph.getX() + 8.0f + static_cast<float>(i) * (graph.getWidth() - 16.0f) / 128.0f;
             if (i == 0)
                 path.startNewSubPath(pointX, y);
             else
                 path.lineTo(pointX, y);
         }
-        g.setColour(purple);
-        g.strokePath(path, juce::PathStrokeType(2.0f));
+        const auto colour = live && live->routed ? purple : purple.withAlpha(0.53f);
+        g.setColour(colour);
+        g.strokePath(path, juce::PathStrokeType(1.8f));
+        juce::String caption = "Waiting for telemetry";
+        if (live)
+        {
+            const auto output = live->routed ? live->output : evaluate(live->phase);
+            const auto marker = graph.getX() + 8.0f + static_cast<float>(live->phase) * (graph.getWidth() - 16.0f);
+            const auto y = 66.0f - 24.0f * output;
+            g.setColour(colour.withMultipliedAlpha(0.68f));
+            g.drawVerticalLine(juce::roundToInt(marker), graph.getY() + 4, graph.getBottom() - 4);
+            g.setColour(colour);
+            g.fillEllipse(marker - 3, y - 3, 6, 6);
+            caption = juce::String(live->routed ? (live->synced ? "Sync" : "Free") : "Unrouted Preview")
+                      + " / " + juce::String(live->hz, 2) + " Hz / " + juce::String(output, 2);
+        }
+        print(g, caption, {x + 95, 5, bounds.getWidth() - 126, 25}, 13, colour, true, juce::Justification::centredRight);
 
         g.setColour(steel);
         g.setFont(font(12.0f));
@@ -129,9 +162,35 @@ void ModulationPanel::paint(juce::Graphics& g)
     const auto part = (getWidth() - 46) / 3;
     label(g, "Source", { 34, 292, part, 22 });
     label(g, "Destination", { 34 + part, 292, part, 22 });
-    label(g, "Route amount (signed %)", { 34 + part * 2, 292, part, 22 });
+    label(g, "Route amount (signed %)", {34 + part * 2, 292, part - 94, 22});
+    const auto x = 34 + part * 3 - 84;
+    label(g, "Activity", {x, 292, 80, 22});
     for (int row = 0; row < 4; ++row)
-        label(g, juce::String(row + 1), { 13, 315 + row * 31, 20, 27 });
+    {
+        const auto y = 315 + row * 31;
+        label(g, juce::String(row + 1), {13, y, 20, 27});
+        if (!telemetry) continue;
+        const auto& entry = telemetry->routes[static_cast<size_t>(row)];
+        if (!entry.active) continue;
+        const auto& ui = routes[static_cast<size_t>(row)];
+        if (ui.source.box.getSelectedId() != entry.source + 1 || ui.destination.box.getSelectedId() != entry.destination + 1
+            || ui.amount.slider.getValue() == 0) continue;
+        if (entry.follower || (entry.voiceRequired && telemetry->voice.note < 0))
+        {
+            print(g, entry.follower ? "Linked" : "Idle", {x, y, 76, 27}, 12, steel, true);
+            continue;
+        }
+        const auto cy = static_cast<float>(y + (entry.shared ? 22 : 13));
+        const auto mid = static_cast<float>(x + 35);
+        const auto span = juce::jlimit(-1.0f, 1.0f, entry.contribution / (entry.shared ? 4.0f : 1.0f)) * 35;
+        g.setColour(steel.withAlpha(0.5f));
+        g.drawLine(mid - 35, cy, mid + 35, cy);
+        g.drawLine(mid, cy - 3, mid, cy + 3);
+        g.setColour(purple);
+        g.drawLine(mid, cy, mid + span, cy, 2);
+        g.fillEllipse(mid + span - 2, cy - 2, 4, 4);
+        if (entry.shared) print(g, "Shared", {x, y, 76, 18}, 12, purple, true);
+    }
 }
 
 void ModulationPanel::resized()
@@ -157,6 +216,6 @@ void ModulationPanel::resized()
         const auto part = (getWidth() - 46) / 3;
         route.source.box.setBounds(34, y, part - 12, 27);
         route.destination.box.setBounds(34 + part, y, part - 12, 27);
-        route.amount.slider.setBounds(34 + part * 2, y, part, 27);
+        route.amount.slider.setBounds(34 + part * 2, y, part - 95, 27);
     }
 }

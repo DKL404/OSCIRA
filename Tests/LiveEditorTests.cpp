@@ -265,3 +265,160 @@ int profileProductionLive()
             }
     return 0;
 }
+
+namespace
+{
+void native(Instance& item, const char* id, float value)
+{
+    auto* parameter = item.synth.parameters.state.getParameter(id);
+    requireLive(parameter != nullptr, "Missing modulation fixture parameter");
+    item.set(id, parameter->convertTo0to1(value));
+}
+
+void modulationFixture(Instance& item)
+{
+    native(item, "filter.mode", 1);
+    native(item, "filter.cutoff", 920);
+    native(item, "filter.resonance", 2.4f);
+    native(item, "filter.depth", 1.1f);
+    native(item, "filterEnv.attack", 280);
+    native(item, "ampEnv.attack", 130);
+    native(item, "ampEnv.release", 410);
+    native(item, "lfo1.phase", 55);
+    native(item, "lfo2.waveform", 1);
+    native(item, "lfo2.rate", 0.5f);
+    native(item, "route1.source", 1); native(item, "route1.destination", 2); native(item, "route1.amount", 45);
+    native(item, "route2.source", 1); native(item, "route2.destination", 2); native(item, "route2.amount", -18);
+    native(item, "route3.source", 4); native(item, "route3.destination", 1); native(item, "route3.amount", 45);
+    native(item, "route4.source", 3); native(item, "route4.destination", 4); native(item, "route4.amount", -30);
+    native(item, "oscA.waveform", 1);
+    native(item, "oscB.waveform", 3);
+    native(item, "oscB.level", 30);
+}
+
+struct Changes final : juce::AudioProcessorParameter::Listener
+{
+    void parameterValueChanged(int, float) override { ++values; }
+    void parameterGestureChanged(int, bool) override { ++gestures; }
+    int values = 0, gestures = 0;
+};
+}
+
+void testProductionModulation()
+{
+    using View = oscira::ModulationTelemetry::View;
+    Instance item(48000, false, true, false);
+    modulationFixture(item);
+    auto& queue = item.synth.modulationTelemetry();
+    auto* cutoff = item.synth.parameters.state.getParameter("filter.cutoff");
+    Changes changes;
+    cutoff->addListener(&changes);
+    struct Unlisten { juce::AudioProcessorParameter* parameter; Changes& listener;
+        ~Unlisten() { parameter->removeListener(&listener); } } unlisten {cutoff, changes};
+    const auto empty = snapshot(*item.editor);
+    item.midi.addEvent(juce::MidiMessage::noteOn(1, 63, 0.72f), 0);
+    for (int i = 0; i < 5; ++i) feed(item, 26);
+    requireLive(!equal(empty, snapshot(*item.editor)), "Synthesis did not display production modulation");
+    for (int i = 0; i < 12; ++i)
+    {
+        button(*item.editor, "Modulation").onClick();
+        requireLive(queue.requested() == View::modulation, "Modulation navigation did not renew demand");
+        button(*item.editor, "Synthesis").onClick();
+        requireLive(queue.requested() == View::synthesis, "Synthesis navigation did not renew demand");
+    }
+    requireLive(changes.values == 0 && changes.gestures == 0, "Telemetry emitted parameter callbacks");
+    auto* target = find(*item.editor, "filter.response");
+    requireLive(target != nullptr, "Interactive filter graph disappeared");
+    const auto mouse = [&](juce::Point<float> position)
+    {
+        return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), position,
+              juce::ModifierKeys::leftButtonModifier, 1, 0, 0, 0, 0, target, target, juce::Time::getCurrentTime(),
+              position, juce::Time::getCurrentTime(), 1, true);
+    };
+    target->mouseDown(mouse({110, 90}));
+    feed(item, 27);
+    target->mouseDrag(mouse({180, 75}));
+    target->mouseUp(mouse({180, 75}));
+    requireLive(changes.gestures == 2 && changes.values > 0, "Live overlay interrupted the filter graph gesture");
+    const auto gestures = changes.gestures;
+    native(item, "filter.cutoff", 1300);
+    feed(item, 26);
+    requireLive(changes.gestures == gestures, "Telemetry generated a gesture during automation");
+    button(*item.editor, "Live").onClick();
+    requireLive(queue.requested() == View::none, "Live output page requested modulation");
+    button(*item.editor, "Modulation").onClick();
+    item.editor->setVisible(false);
+    requireLive(queue.requested() == View::none, "Hidden editor kept modulation demand");
+    item.editor->setVisible(true);
+    requireLive(queue.requested() == View::modulation, "Visible editor did not renew modulation demand");
+    item.editor.reset();
+    requireLive(queue.requested() == View::none, "Closed editor kept modulation demand");
+    std::cout << "PASS: production demand sessions, overlay navigation, editable filter gestures, host parameter isolation and lifecycle\n";
+}
+
+int renderProductionModulation(const juce::File& folder)
+{
+    if (!folder.createDirectory()) return 2;
+    Instance item(48000, true, true, false);
+    modulationFixture(item);
+    for (int key : {48, 55, 63})
+        item.midi.addEvent(juce::MidiMessage::noteOn(1, key, 0.72f), 0);
+    for (int i = 0; i < 6; ++i) feed(item, 26);
+    for (const juce::String page : {"Synthesis", "Modulation"})
+    {
+        button(*item.editor, page).onClick();
+        feed(item, 27);
+        for (int scale : {75, 100, 140})
+        {
+            item.editor->setSize(1120 * scale / 100, 740 * scale / 100);
+            if (!save(snapshot(*item.editor), folder.getChildFile(page + "-" + juce::String(scale) + ".png"))) return 1;
+        }
+    }
+    return 0;
+}
+
+int profileProductionModulation()
+{
+    for (int repeat = 0; repeat < 2; ++repeat)
+    {
+        constexpr double rate = 96000;
+        constexpr int blocksPerFrame = 50;
+        std::vector<std::unique_ptr<Instance>> group;
+        for (const juce::String page : {"Live", "Synthesis", "Modulation"})
+        {
+            auto instance = std::make_unique<Instance>(rate, true, true, false);
+            modulationFixture(*instance);
+            button(*instance->editor, page).onClick();
+            group.push_back(std::move(instance));
+        }
+        std::vector<double> callbacks, timers, paints;
+        for (int frame = 0; frame < 48; ++frame)
+        {
+            for (int block = 0; block < blocksPerFrame; ++block)
+                for (auto& item : group)
+                {
+                    item->events(frame * blocksPerFrame + block, 24 * blocksPerFrame);
+                    const auto start = Clock::now();
+                    item->process();
+                    callbacks.push_back(elapsedUs(start));
+                }
+            juce::Thread::sleep(35);
+            auto start = Clock::now();
+            juce::Timer::callPendingTimersSynchronously();
+            timers.push_back(elapsedUs(start));
+            start = Clock::now();
+            for (auto& item : group) snapshot(*item->editor);
+            paints.push_back(elapsedUs(start));
+        }
+        std::uint64_t dropped = 0, telemetryDropped = 0;
+        for (auto& item : group)
+        {
+            dropped += item->synth.analysisCapture().droppedFrames();
+            telemetryDropped += item->synth.modulationTelemetry().dropped();
+        }
+        std::cout << "Mixed run " << repeat + 1 << ", 96 kHz / 64, three open editors";
+        report("callback", callbacks); report("timers", timers); report("full editor snapshots", paints);
+        std::cout << " / dropped audio frames " << dropped << " / dropped snapshots " << telemetryDropped << '\n';
+    }
+    return 0;
+}

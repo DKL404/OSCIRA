@@ -390,6 +390,7 @@ struct StratumEditor::Content final : private juce::MultiTimer
         stopTimer(patchTimer);
         stopTimer(monitorTimer);
         if (monitoring) synth.analysisCapture().setActive(false);
+        synth.modulationTelemetry().setView(oscira::ModulationTelemetry::View::none);
         if (activePage != nullptr) pages.removeChildComponent(activePage);
         owner.setLookAndFeel(nullptr);
     }
@@ -398,6 +399,7 @@ struct StratumEditor::Content final : private juce::MultiTimer
     {
         if ((page == Page::live) != (nextPage == Page::live)) analysis.clearPlots();
         page = nextPage;
+        updateTelemetryDemand();
         juce::Component* item = &synthesis;
         if (page == Page::modulation) item = &modulation;
         if (page == Page::effects) item = &effects;
@@ -478,11 +480,25 @@ struct StratumEditor::Content final : private juce::MultiTimer
         g.drawHorizontalLine(98, 24, static_cast<float>(canvas.getWidth() - 24));
     }
 
+    void updateTelemetryDemand()
+    {
+        using View = oscira::ModulationTelemetry::View;
+        const auto requested = !monitoring ? View::none : page == Page::synthesis ? View::synthesis
+                                            : page == Page::modulation ? View::modulation : View::none;
+        auto& telemetry = synth.modulationTelemetry();
+        if (telemetry.requested() == requested) return;
+        telemetry.setView(requested);
+        synthesis.showTelemetry(nullptr);
+        modulation.showTelemetry(nullptr);
+        lastReading = 0;
+    }
+
     void updateVisibility()
     {
         const auto showing = owner.isShowing();
         if (showing == monitoring) return;
         monitoring = showing;
+        updateTelemetryDemand();
         synth.analysisCapture().setActive(monitoring);
         analysis.suspend();
         if (monitoring)
@@ -504,6 +520,33 @@ private:
         const auto now = juce::Time::getMillisecondCounterHiRes();
         analysis.drain(synth.analysisCapture(), (now - lastTick) / 1000.0, page == Page::live);
         lastTick = now;
+        if (page == Page::synthesis || page == Page::modulation)
+        {
+            auto& queue = synth.modulationTelemetry();
+            oscira::ModulationReading reading;
+            const auto deliver = [&](const oscira::ModulationReading* data)
+            {
+                if (page == Page::synthesis) synthesis.showTelemetry(data);
+                else modulation.showTelemetry(data);
+            };
+            const auto stream = queue.stream();
+            if (stream != telemetryStream)
+            {
+                telemetryStream = stream;
+                lastReading = 0;
+                deliver(nullptr);
+            }
+            if (queue.latest(reading) && reading.stream == queue.stream())
+            {
+                lastReading = now;
+                deliver(&reading);
+            }
+            else if (lastReading > 0 && now - lastReading > 300)
+            {
+                lastReading = 0;
+                deliver(nullptr);
+            }
+        }
         compactMeter.repaint();
         if (page == Page::live) live.repaint();
     }
@@ -537,7 +580,8 @@ private:
     oscira::OutputAnalysis analysis;
     oscira::CompactOutputMeter compactMeter { analysis };
     oscira::AnalysisPanel live { analysis };
-    double lastTick = 0;
+    double lastTick = 0, lastReading = 0;
+    std::uint64_t telemetryStream = 0;
     bool monitoring = false;
     DesignCanvas canvas;
     juce::Component pages;
