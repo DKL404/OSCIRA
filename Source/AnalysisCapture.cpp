@@ -10,7 +10,6 @@ void AnalysisCapture::setActive(bool active) noexcept
     if (((session & 1u) != 0) == active)
         return;
     readPosition.store(write.load(std::memory_order_acquire), std::memory_order_release);
-    overloads.store(0, std::memory_order_relaxed);
     demand.store(session + 1, std::memory_order_release);
 }
 
@@ -19,7 +18,8 @@ void AnalysisCapture::resetStream(double sampleRate) noexcept
     rate = sampleRate;
     ++stream;
     sequence = 0;
-    overloads.store(0, std::memory_order_relaxed);
+    for (auto& clip : latestClip) clip.store(0, std::memory_order_relaxed);
+    generation.store(stream, std::memory_order_release);
 }
 
 void AnalysisCapture::capture(const float* left, const float* right, std::size_t count) noexcept
@@ -42,12 +42,31 @@ void AnalysisCapture::capture(const float* left, const float* right, std::size_t
         if (right != nullptr && std::abs(right[i]) >= 1.0f) clips |= 2u;
     }
 
-    if (clips != 0 && demand.load(std::memory_order_acquire) == session)
-        overloads.fetch_or(clips, std::memory_order_relaxed);
+    if (clips != 0)
+    {
+        const auto event = (session << 32) | ++clipEvent;
+        for (unsigned channel = 0; channel < channels; ++channel)
+            if ((clips & (1u << channel)) != 0)
+                latestClip[channel].store(event, std::memory_order_release);
+    }
     if (retained != count)
         dropped.fetch_add(count - retained, std::memory_order_relaxed);
     sequence += count;
     write.store(start + retained, std::memory_order_release);
+}
+
+unsigned AnalysisCapture::takeOverloads() noexcept
+{
+    unsigned clips = 0;
+    const auto currentSession = static_cast<std::uint32_t>(demand.load(std::memory_order_relaxed));
+    for (unsigned channel = 0; channel < latestClip.size(); ++channel)
+    {
+        const auto event = latestClip[channel].load(std::memory_order_acquire);
+        if (event != consumedClip[channel] && (event >> 32) == currentSession)
+            clips |= 1u << channel;
+        consumedClip[channel] = event;
+    }
+    return clips;
 }
 
 std::size_t AnalysisCapture::read(Frame* destination, std::size_t limit) noexcept

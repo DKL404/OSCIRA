@@ -55,6 +55,13 @@ void OutputAnalysis::drain(AnalysisCapture& capture, double elapsedSeconds, bool
         if (count == 0) break;
         consume(batch.data(), count, plots);
     }
+    const auto generation = capture.streamGeneration();
+    if (stream != generation)
+    {
+        stream = generation;
+        overload = 0;
+        reset(0.0);
+    }
     const auto drops = capture.droppedFrames();
     if (drops != observedDrops)
     {

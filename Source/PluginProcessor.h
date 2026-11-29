@@ -32,7 +32,7 @@ public:
     void setStateInformation(const void*, int) override;
 
     double getPreviewSampleRate() const noexcept { return previewSampleRate.load(std::memory_order_relaxed); }
-    oscira::AnalysisCapture& analysisCapture() noexcept { return capture; }
+    oscira::AnalysisCapture& analysisCapture() noexcept { return *capture; }
     Parameters parameters;
     PatchState patch { parameters };
 
@@ -42,5 +42,5 @@ private:
     std::array<SynthVoice*, 8> voices {};
     ModulatedSynthesiser synthesiser;
     EffectsRack effects;
-    oscira::AnalysisCapture capture;
+    std::unique_ptr<oscira::AnalysisCapture> capture = std::make_unique<oscira::AnalysisCapture>();
 };
