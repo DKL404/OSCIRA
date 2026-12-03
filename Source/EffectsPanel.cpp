@@ -92,7 +92,8 @@ void EffectsPanel::Section::resized()
         controls[i].layout(area.removeFromTop(32).withHeight(26));
 }
 
-EffectsPanel::EffectsPanel(Parameters& state) : parameters(state)
+EffectsPanel::EffectsPanel(Parameters& state, oscira::EqResponseMailbox& response, oscira::OutputAnalysis& analysis)
+    : parameters(state), eq(state, response, analysis)
 {
     using P = Parameters;
     sections[0].configure(parameters, "DISTORTION", P::distortionEnabled,
@@ -112,8 +113,12 @@ EffectsPanel::EffectsPanel(Parameters& state) : parameters(state)
         addAndMakeVisible(section);
     addAndMakeVisible(rack);
     addAndMakeVisible(advanced);
-    rack.onClick = [this] { selectSubview(false); };
-    advanced.onClick = [this] { selectSubview(true); };
+    addAndMakeVisible(eqButton);
+    addChildComponent(eq);
+    rack.onClick = [this] { selectSubview(Subview::rack); };
+    advanced.onClick = [this] { selectSubview(Subview::distortion); };
+    eqButton.onClick = [this] { selectSubview(Subview::eq); };
+    eq.onSpectrumChange = [this] { if (onSubviewChange) onSubviewChange(); };
     constexpr const char* labels[] {"Algorithm", "Bit depth", "Crush rate", "Pre high-pass", "Pre cutoff",
                                    "Post low-pass", "Post cutoff"};
     for (size_t i = 0; i < extra.size(); ++i)
@@ -124,7 +129,7 @@ EffectsPanel::EffectsPanel(Parameters& state) : parameters(state)
         c.slider.onValueChange = [this] { refresh(); };
         c.box.onChange = [this] { refresh(); };
     }
-    selectSubview(false);
+    selectSubview(Subview::rack);
 }
 
 void EffectsPanel::resized()
@@ -132,7 +137,9 @@ void EffectsPanel::resized()
     const auto half = (getWidth() - 12) / 2;
     rack.setBounds(0, 0, 82, 23);
     advanced.setBounds(88, 0, 118, 23);
-    if (showAdvanced)
+    eqButton.setBounds(212, 0, 70, 23);
+    eq.setBounds(getLocalBounds().withTrimmedTop(30));
+    if (subview == Subview::distortion)
     {
         sections[0].setBounds(0, 30, half, 192);
         for (size_t i = 0; i < extra.size(); ++i)
@@ -148,25 +155,32 @@ void EffectsPanel::resized()
 }
 
 
-void EffectsPanel::selectSubview(bool enabled)
+void EffectsPanel::selectSubview(Subview view)
 {
-    showAdvanced = enabled;
-    for (size_t i = 1; i < sections.size(); ++i) sections[i].setVisible(!enabled);
+    eq.finishDrag();
+    subview = view;
+    const bool enabled = view == Subview::distortion;
+    sections[0].setVisible(view != Subview::eq);
+    for (size_t i = 1; i < sections.size(); ++i) sections[i].setVisible(view == Subview::rack);
+    eq.setVisible(view == Subview::eq);
     for (auto& c : extra)
     {
         c.label.setVisible(enabled);
         c.box.setVisible(enabled && c.choiceAttachment != nullptr);
         c.slider.setVisible(enabled && c.sliderAttachment != nullptr);
     }
-    rack.setColour(juce::TextButton::buttonColourId, enabled ? graphite : graphite.interpolatedWith(amber, .25f));
+    rack.setColour(juce::TextButton::buttonColourId, view == Subview::rack ? graphite.interpolatedWith(amber, .25f) : graphite);
+    eqButton.setColour(juce::TextButton::buttonColourId, view == Subview::eq ? graphite.interpolatedWith(amber, .25f) : graphite);
     advanced.setColour(juce::TextButton::buttonColourId, enabled ? graphite.interpolatedWith(amber, .25f) : graphite);
     resized();
     refresh();
+    if (onSubviewChange) onSubviewChange();
 }
 
 void EffectsPanel::refresh()
 {
-    if (showAdvanced) repaint();
+    if (subview == Subview::distortion) repaint();
+    if (subview == Subview::eq) eq.refresh(sampleRate);
 }
 
 void EffectsPanel::setPreviewSampleRate(double rate)
@@ -178,7 +192,7 @@ void EffectsPanel::setPreviewSampleRate(double rate)
 
 void EffectsPanel::paint(juce::Graphics& g)
 {
-    if (!showAdvanced) return;
+    if (subview != Subview::distortion) return;
     const auto d = parameters.readEffects().distortion;
     const auto half = (getWidth() - 12) / 2;
     auto pane = getLocalBounds().withTrimmedLeft(half + 12).withTrimmedTop(30);

@@ -360,7 +360,7 @@ void testStateAndMigration()
             legacy.removeChild(legacy.getChildWithProperty("id", Parameters::id(oscillator, static_cast<Parameters::ExpandedControl>(i))), nullptr);
     for (size_t i = 0; i < ModulationSettings::routeCount; ++i)
         legacy.removeChild(legacy.getChildWithProperty("id", Parameters::expandedRouteId(i)), nullptr);
-    removeV071Parameters(legacy);
+    removeParametersAddedSinceV070(legacy);
     require(legacy.getNumChildren() == 46, "v0.4 fixture should contain 46 parameters");
     juce::AudioProcessor::copyXmlToBinary(*legacy.createXml(), state);
     StratumProcessor fresh;

@@ -57,6 +57,22 @@ void choose(HWND host, int choice)
             "Windows UI Automation is unavailable");
     ComPtr<IUIAutomationElement> root;
     checked(automation->ElementFromHandle(host, &root), "Could not open the compiled editor accessibility tree");
+    if (choice == 6)
+    {
+        auto effects = findNamed(*automation.Get(), *root.Get(), L"Effects");
+        if (!effects) throw std::runtime_error("Compiled Effects tab not found");
+        ComPtr<IUIAutomationInvokePattern> effectsAction;
+        checked(effects->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(&effectsAction)), "Effects tab is not invokable");
+        checked(effectsAction->Invoke(), "Could not open Effects");
+        auto eq = findNamed(*automation.Get(), *root.Get(), L"EQ");
+        if (!eq) throw std::runtime_error("Compiled EQ subview not found");
+        ComPtr<IUIAutomationInvokePattern> eqAction;
+        checked(eq->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(&eqAction)), "EQ subview is not invokable");
+        checked(eqAction->Invoke(), "Could not open the EQ subview");
+        if (!findNamed(*automation.Get(), *root.Get(), L"Pre-EQ spectrum"))
+            throw std::runtime_error("Compiled EQ spectrum control not found");
+        return;
+    }
     auto tab = findNamed(*automation.Get(), *root.Get(), L"Live");
     if (!tab) throw std::runtime_error("Compiled Live tab was absent from the accessibility tree");
     ComPtr<IUIAutomationInvokePattern> invoke;

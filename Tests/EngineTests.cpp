@@ -32,6 +32,8 @@ int profileUnisonProduction(bool);
 void testVoiceLayers();
 void testDistortionQualification(bool precision = false);
 void testPrecision();
+void testParametricEq();
+int renderEqEditor(const juce::File&);
 int renderDistortionQualification(const juce::File&);
 int stressDistortionQualification();
 int testLayerHeapStress();
@@ -164,7 +166,7 @@ void testProcessor()
 {
     StratumProcessor synth;
     require(synth.acceptsMidi() && !synth.producesMidi(), "MIDI capability changed");
-    require(synth.getParameters().size() == 105, "Expected 105 host parameters");
+    require(synth.getParameters().size() == 136, "Expected 136 host parameters");
     require(synth.parameters.read().oscillators[0].level == 1.0f && synth.parameters.read().oscillators[1].level == 0.0f,
             "Legacy default sound changed");
     synth.prepareToPlay(testSampleRate, 4800);
@@ -403,7 +405,7 @@ void moduleMemory(void* module)
     std::cout << "image,mapped-resident-shared," << info.SizeOfImage << ',' << resident << ',' << shared << '\n';
 }
 
-void timeCompiled(vst::IComponent& component, EffectAutomation& automation, std::vector<CompiledTiming>& timings, const std::array<vst::ParamID, 7>& distortionIds, vst::ParamID mixId)
+void timeCompiled(vst::IComponent& component, EffectAutomation& automation, std::vector<CompiledTiming>& timings, const std::array<vst::ParamID, 7>& distortionIds, vst::ParamID mixId, const std::array<vst::ParamID, 31>& eqIds, bool automateEq)
 {
     using namespace Steinberg;
     vst::IAudioProcessor* raw = nullptr;
@@ -444,7 +446,7 @@ void timeCompiled(vst::IComponent& component, EffectAutomation& automation, std:
             if (variableBlocks) render.numSamples = std::array<int,4>{32,64,97,256}[size_t(block % 4)];
             const auto phase = block % 2048;
             render.inputParameterChanges = block == 0 ? &automation : nullptr;
-            if (exerciseAutomation)
+            if (exerciseAutomation && !automateEq)
             {
                 const auto step = block % 512;
                 const auto cycle = block / 512;
@@ -461,6 +463,18 @@ void timeCompiled(vst::IComponent& component, EffectAutomation& automation, std:
                     automation.set(mixId, step == 384 ? 0 : step == 256 ? .42 : .86);
                     render.inputParameterChanges = &automation;
                 }
+            }
+            if (automateEq && block % 17 == 0)
+            {
+                for (size_t band = 0; band < 6; ++band)
+                {
+                    const auto index = 1 + band*5;
+                    automation.set(eqIds[index+1], double((block/17 + band) % 6)/5);
+                    automation.set(eqIds[index+2], .12 + .75*double((block/17 + band*3)%23)/22);
+                    automation.set(eqIds[index+3], .45 + .1*double((block/17 + band)%5)/4);
+                    automation.set(eqIds[index+4], .18 + .42*double((block/17 + band)%9)/8);
+                }
+                render.inputParameterChanges = &automation;
             }
             notes.count = phase == 0 || phase == 1800 ? 8 : 0;
             for (int i = 0; i < notes.count; ++i)
@@ -661,7 +675,7 @@ std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChang
 }
 
 std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool legacy, std::vector<float>& rendered, std::vector<float>& wet, bool showEditor = false, int monitorSource = 0,
-    std::vector<double>* compatibility = nullptr, bool expandedCandidate = true, juce::MemoryBlock* savedPatch = nullptr, const juce::MemoryBlock* migratedPatch = nullptr, bool includeExpandedRecords = false, bool includesLayers = true, std::vector<CompiledTiming>* timings = nullptr, std::vector<float>* shaped = nullptr, bool includesDistortion = true, int profileMode = 0, unsigned expectedLatency = 0, bool captureInitialState = false, bool precisionTransitions = false, bool dumpParameterRecords = false)
+    std::vector<double>* compatibility = nullptr, bool expandedCandidate = true, juce::MemoryBlock* savedPatch = nullptr, const juce::MemoryBlock* migratedPatch = nullptr, bool includeExpandedRecords = false, bool includesLayers = true, std::vector<CompiledTiming>* timings = nullptr, std::vector<float>* shaped = nullptr, bool includesDistortion = true, int profileMode = 0, unsigned expectedLatency = 0, bool captureInitialState = false, bool precisionTransitions = false, bool dumpParameterRecords = false, bool expectEq = false)
 {
     using namespace Steinberg;
     using namespace Steinberg::Vst;
@@ -791,7 +805,8 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
         constexpr std::u16string_view distortionNames[] {u"Distortion Algorithm", u"Crush Bit Depth", u"Distortion Pre High-pass Enable", u"Distortion Post Low-pass Enable", u"Crush Rate", u"Distortion Pre High-pass Cutoff", u"Distortion Post Low-pass Cutoff"};
         std::array<ParamID, std::size(layerNames)> layerParamIds {};
         std::array<ParamID, std::size(distortionNames)> distortionParamIds {};
-        size_t addedCount = 0, layerCount = 0, distortionCount = 0;
+        size_t addedCount = 0, layerCount = 0, distortionCount = 0, eqCount = 0;
+        std::array<ParamID, 31> eqParamIds {};
         if (compatibility != nullptr) compatibility->clear();
         const auto appendCompatibility = [&](const ParameterInfo& info)
         {
@@ -822,6 +837,21 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
             require(controller->getParameterInfo(index, info) == kResultOk, "VST3 parameter metadata unavailable");
             const std::u16string_view name(info.title);
             const auto match = std::find(names.begin(), names.end(), name);
+            if (name.substr(0, 3) == u"EQ ")
+            {
+                require(distortionCount == std::size(distortionNames) && eqCount < eqParamIds.size()
+                        && (info.flags & ParameterInfo::kCanAutomate) != 0, "EQ ordering or automation changed");
+                constexpr std::array fields {"Enable", "Type", "Frequency", "Gain", "Q"};
+                constexpr std::array stepCounts {1, 5, 0, 0, 0};
+                const auto slot = eqCount == 0 ? 0 : (eqCount-1)%5;
+                const auto expected = eqCount == 0 ? juce::String("EQ Enable")
+                    : "EQ Band " + juce::String((eqCount-1)/5+1) + " " + fields[slot];
+                const auto native = juce::String(juce::CharPointer_UTF16(reinterpret_cast<const juce::CharPointer_UTF16::CharType*>(info.title)));
+                require(native == expected, "EQ parameter name or count changed");
+                if (slot < 2) require(info.stepCount == stepCounts[slot], "EQ discrete step metadata changed");
+                eqParamIds[eqCount++] = info.id;
+                continue;
+            }
             if (match == names.end())
             {
                 const auto extra = std::find(added.begin(), added.end(), name);
@@ -869,6 +899,7 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
         require(addedCount == (expandedCandidate ? added.size() : 0), "Compiled expanded parameter count changed");
         require(layerCount == (includesLayers ? std::size(layerNames) : 0), "Compiled layer parameter count changed");
         require(distortionCount == (includesDistortion ? std::size(distortionNames) : 0), "Qualification parameter count changed");
+        require(eqCount == (expectEq ? 31u : 0u), "Expected 31 appended EQ parameters");
         vst::IAudioProcessor* latencyQuery = nullptr;
         require(component->queryInterface(INLINE_UID_OF(vst::IAudioProcessor), reinterpret_cast<void**>(&latencyQuery)) == kResultOk,
                 "VST3 host latency interface unavailable");
@@ -923,6 +954,16 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
         }
         if (migratedPatch != nullptr)
         {
+            if (expectEq)
+            {
+                StratumProcessor edited(true);
+                edited.parameters.state.getParameter(Parameters::eqEnableId)->setValueNotifyingHost(1);
+                edited.parameters.state.getParameter(Parameters::eqId(0,Parameters::eqBandEnabled))->setValueNotifyingHost(1);
+                juce::MemoryBlock state;
+                edited.getStateInformation(state);
+                StateStream dirty(state);
+                require(component->setState(&dirty) == kResultOk, "Compiled edited EQ state could not be set");
+            }
             StateStream stream(*migratedPatch);
             require(component->setState(&stream) == kResultOk, "Compiled module could not restore accepted patch state");
             require(latencyProcessor->getLatencySamples() == expectedLatency, "VST3 latency changed after state restoration");
@@ -953,6 +994,19 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
                     for (auto index : {46u, 51u, 56u, 63u})
                         automation.set(idsByName[index], 0);
                 }
+                else if (profileMode >= 12)
+                {
+                    automation.set(eqParamIds[0], 1);
+                    for (size_t band = 0; band < (profileMode == 12 ? 1u : 6u); ++band)
+                    {
+                        const auto first = 1 + band*5;
+                        automation.set(eqParamIds[first],1);
+                        automation.set(eqParamIds[first+1],0);
+                        automation.set(eqParamIds[first+2], .22 + .1*band);
+                        automation.set(eqParamIds[first+3],band%2 ? .61 : .41);
+                        automation.set(eqParamIds[first+4], .35);
+                    }
+                }
                 else if (profileMode >= 3)
                 {
                     automation.set(distortionParamIds[0], profileMode != 6 && profileMode != 7 ? 1 : 0);
@@ -965,7 +1019,7 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
             if (profileMode != 0 && timings->empty())
                 timeSerial441(*component, *factory, componentClass, automation, profileMode);
             else
-                timeCompiled(*component, automation, *timings, distortionParamIds, idsByName[49]);
+                timeCompiled(*component, automation, *timings, distortionParamIds, idsByName[49], eqParamIds, profileMode == 14);
         }
         if (shaped != nullptr)
         {
@@ -1176,6 +1230,8 @@ int main(int argc, char* argv[])
         return renderDistortionQualification(juce::File(argv[2]));
     try
     {
+        if (argc == 3 && juce::String(argv[1]) == "--render-eq")
+            return renderEqEditor(juce::File(argv[2]));
         if (argc == 3 && juce::String(argv[1]) == "--render-editor")
             return renderProductionEditor(juce::File(argv[2]));
         if (argc == 3 && juce::String(argv[1]) == "--verify-stratum-presets")
@@ -1251,7 +1307,7 @@ int main(int argc, char* argv[])
                 }
             return 0;
         }
-        if (argc == 5 && (juce::String(argv[1]) == "--architecture-bench" || juce::String(argv[1]) == "--precision-bench"))
+        if (argc == 5 && (juce::String(argv[1]) == "--architecture-bench" || juce::String(argv[1]) == "--precision-bench" || juce::String(argv[1]) == "--eq-bench"))
         {
             const int mode = std::stoi(argv[3]);
             const auto scope = juce::String(argv[4]);
@@ -1260,7 +1316,8 @@ int main(int argc, char* argv[])
             recordMemory = scope == "memory";
             exerciseAutomation = scope == "audio-script" || variableBlocks || recordMemory;
             delayAlignedNoise = scope == "noise-dry";
-            noiseStartShift = juce::String(argv[1]) == "--precision-bench" ? 49 : 0;
+            noiseStartShift = delayAlignedNoise && juce::String(argv[1]) == "--precision-bench" ? 49 : 0;
+            const bool eqBuild = juce::String(argv[1]) == "--eq-bench";
             fingerprintAudio = scope == "audio-script" || scope == "audio" || recordMemory || delayAlignedNoise;
             std::vector<CompiledTiming> timings;
             if (variableBlocks) timings = {{48000,32,{}}, {48000,64,{}}, {48000,97,{}}, {48000,256,{}}};
@@ -1268,10 +1325,10 @@ int main(int argc, char* argv[])
             else if (!serial) timings = {{44100,256,{}}, {48000,64,{}}, {48000,256,{}},
                                    {96000,64,{}}, {192000,32,{}}};
             std::vector<float> dry, wet;
-            testVst3(argv[2], false, dry, wet, true, 3, nullptr, true, nullptr, nullptr,
+            testVst3(argv[2], false, dry, wet, true, scope == "overlay" ? 6 : 3, nullptr, true, nullptr, nullptr,
                      false, true, &timings, nullptr,
                      mode != 1 && !(mode == 11 && juce::String(argv[1]) == "--architecture-bench"),
-                     mode, juce::String(argv[1]) == "--precision-bench" ? 49u : 0u);
+                     mode, juce::String(argv[1]) == "--architecture-bench" ? 0u : 49u, false, false, false, eqBuild);
             for (auto& row : timings)
             {
                 auto& t = row.microseconds;
@@ -1325,13 +1382,34 @@ int main(int argc, char* argv[])
             }
             return 0;
         }
+                if (argc == 4 && juce::String(argv[1]) == "--compare-eq")
+        {
+            std::vector<float> original, originalWet, actual, actualWet;
+            std::vector<double> before, after;
+            juce::MemoryBlock oldPatch;
+            const auto originalIds = testVst3(argv[3], false, original, originalWet, false, 0, &before,
+                true, &oldPatch, nullptr, true, true, nullptr, nullptr, true, 0, 49, true);
+            const auto actualIds = testVst3(argv[2], false, actual, actualWet, false, 0, &after,
+                true, nullptr, &oldPatch, true, true, nullptr, nullptr, true, 0, 49, false, false, false, true);
+            require(originalIds == actualIds && before == after, "EQ changed existing compiled parameter records");
+            require(original == actual && originalWet == actualWet, "Disabled EQ failed exact compiled dry or full rack waveform parity");
+            for (int source : {1, 2, 3, 4, 5, 6})
+            {
+                testVst3(argv[2], false, actual, actualWet, true, source, nullptr,
+                    true, nullptr, &oldPatch, false, true, nullptr, nullptr, true, 0, 49, false, false, false, true);
+                require(original == actual && originalWet == actualWet, "EQ or Live monitoring changed compiled output");
+            }
+            std::cout << "PASS: accepted Precision compiled dry/full FX, old-state recall into edited instance and monitoring parity with EQ disabled\n";
+            return 0;
+        }
         if (argc == 4 && juce::String(argv[1]) == "--dump-parameter-records")
         {
-            const bool precision = juce::String(argv[3]) == "precision";
+            const bool eq = juce::String(argv[3]) == "eq";
+            const bool precision = eq || juce::String(argv[3]) == "precision";
             std::vector<float> dry, wet;
             testVst3(argv[2], false, dry, wet, false, 0, nullptr,
                      true, nullptr, nullptr, true, true, nullptr, nullptr, precision, 0,
-                     precision ? 49u : 0u, false, false, true);
+                     precision ? 49u : 0u, false, false, true, eq);
             return 0;
         }
         if (argc == 4 && juce::String(argv[1]) == "--compare-precision")
@@ -1388,13 +1466,14 @@ int main(int argc, char* argv[])
         if (argc == 2)
         {
             testPrecision();
+            testParametricEq();
             testDistortionQualification(true);
         }
         std::vector<float> currentAudio, currentWet;
         std::vector<double> currentCompatibility, baselineCompatibility;
         std::vector<float> shapes, baselineShapes;
         const auto legacyIds = testVst3(argv[1], false, currentAudio, currentWet, false, 0, &currentCompatibility,
-                                       true, nullptr, nullptr, compareV070, true, nullptr, compareV070 ? &shapes : nullptr, true, 0, argc == 2 ? 49u : 0u, false, argc == 2);
+                                       true, nullptr, nullptr, compareV070, true, nullptr, compareV070 ? &shapes : nullptr, true, 0, argc == 2 ? 49u : 0u, false, argc == 2, false, argc == 2);
         std::cout << "PASS: compiled VST3 MIDI inputs, 98 legacy controls and seven provisional controls\n";
         if (argc >= 3)
         {

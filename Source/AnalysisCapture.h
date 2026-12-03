@@ -7,7 +7,7 @@
 
 namespace oscira
 {
-enum class MonitorSource : unsigned { off, oscillatorA, oscillatorB, preFx, postFx, finalOutput };
+enum class MonitorSource : unsigned { off, oscillatorA, oscillatorB, preFx, postFx, finalOutput, preEq };
 
 class AnalysisCapture
 {

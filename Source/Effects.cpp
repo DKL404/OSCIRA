@@ -1,4 +1,5 @@
 #include "EffectsTime.h"
+#include "AnalysisCapture.h"
 
 #include <juce_dsp/juce_dsp.h>
 #include <variant>
@@ -616,6 +617,7 @@ struct EffectsRack::State
 {
     using DistortionStage = std::variant<stratum::effects::DistortionQualification, stratum::effects::PrecisionDistortion>;
     DistortionStage distortion;
+    oscira::ParametricEq eq;
     stratum::effects::Chorus chorus;
     stratum::effects::Delay delay;
     stratum::effects::Reverb reverb;
@@ -631,11 +633,13 @@ struct EffectsRack::State
 
 EffectsRack::EffectsRack(bool precision) : state(std::make_unique<State>(precision)) {}
 EffectsRack::~EffectsRack() = default;
+oscira::EqResponseMailbox& EffectsRack::eqResponse() noexcept { return state->eq.responseMailbox(); }
 
 void EffectsRack::prepare(double sampleRate)
 {
     for (auto* effect : state->order)
         effect->prepare(sampleRate);
+    state->eq.prepare(sampleRate);
     reportedTail.store(0.0f, std::memory_order_relaxed);
 }
 
@@ -643,10 +647,12 @@ void EffectsRack::reset() noexcept
 {
     for (auto* effect : state->order)
         effect->reset();
+    state->eq.reset();
     reportedTail.store(0.0f, std::memory_order_relaxed);
 }
 
-void EffectsRack::process(juce::AudioBuffer<float>& audio, const EffectsSettings& settings, double bpm) noexcept
+void EffectsRack::process(juce::AudioBuffer<float>& audio, const EffectsSettings& settings, double bpm,
+                          oscira::AnalysisCapture* preEq, std::uint64_t token) noexcept
 {
     if (audio.getNumChannels() == 0)
         return;
@@ -656,6 +662,7 @@ void EffectsRack::process(juce::AudioBuffer<float>& audio, const EffectsSettings
         return stage.stageFor(settings.distortion);
     }, state->distortion);
     distortion.update(settings, bpm);
+    const auto eqRunning = state->eq.update(settings.eq);
     for (size_t i = 1; i < state->order.size(); ++i)
         state->order[i]->update(settings, bpm);
 
@@ -666,10 +673,15 @@ void EffectsRack::process(juce::AudioBuffer<float>& audio, const EffectsSettings
         const auto count = juce::jmin(stratum::effects::sliceSize, audio.getNumSamples() - start);
         const stratum::effects::AudioSlice slice { left + start, right == nullptr ? nullptr : right + start, count };
         distortion.process(slice);
+        if (preEq != nullptr)
+            preEq->capture(token, slice.left, slice.right, static_cast<size_t>(slice.count));
+        if (eqRunning)
+            state->eq.process(slice.left, slice.right, slice.count);
         for (size_t i = 1; i < state->order.size(); ++i)
             state->order[i]->process(slice);
     }
 
+    state->eq.publishResponse(audio.getNumSamples());
     reportedTail.store(state->delay.tail() + state->reverb.tail(), std::memory_order_relaxed);
 }
 

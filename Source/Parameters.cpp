@@ -42,6 +42,14 @@ constexpr const char* routeIds[ModulationSettings::routeCount][Parameters::route
     { "route3.source", "route3.destination", "route3.amount" },
     { "route4.source", "route4.destination", "route4.amount" }
 };
+constexpr const char* eqBandIds[oscira::eqBandCount][Parameters::eqControlCount] {
+    {"fx.eq.band1.enabled", "fx.eq.band1.type", "fx.eq.band1.frequency", "fx.eq.band1.gain", "fx.eq.band1.q"},
+    {"fx.eq.band2.enabled", "fx.eq.band2.type", "fx.eq.band2.frequency", "fx.eq.band2.gain", "fx.eq.band2.q"},
+    {"fx.eq.band3.enabled", "fx.eq.band3.type", "fx.eq.band3.frequency", "fx.eq.band3.gain", "fx.eq.band3.q"},
+    {"fx.eq.band4.enabled", "fx.eq.band4.type", "fx.eq.band4.frequency", "fx.eq.band4.gain", "fx.eq.band4.q"},
+    {"fx.eq.band5.enabled", "fx.eq.band5.type", "fx.eq.band5.frequency", "fx.eq.band5.gain", "fx.eq.band5.q"},
+    {"fx.eq.band6.enabled", "fx.eq.band6.type", "fx.eq.band6.frequency", "fx.eq.band6.gain", "fx.eq.band6.q"},
+};
 constexpr const char* distortionIds[] {
     "fx.distortion.algorithm", "fx.distortion.crushBits", "fx.distortion.crushRate",
     "fx.distortion.preHpEnabled", "fx.distortion.preHpHz", "fx.distortion.postLpEnabled", "fx.distortion.postLpHz"
@@ -76,6 +84,8 @@ Parameters::Parameters(juce::AudioProcessor& processor)
     for (size_t i = 0; i < distortionValues.size(); ++i)
         distortionValues[i] = state.getRawParameterValue(distortionIds[i]);
     cache(unisonValues, unisonIds);
+    cache(eqValues, eqBandIds);
+    eqEnabled = state.getRawParameterValue(eqEnableId);
     for (size_t i = 0; i < layerValues.size(); ++i)
         layerValues[i] = state.getRawParameterValue(layerIds[i]);
     for (size_t i = 0; i < expandedDestinations.size(); ++i)
@@ -114,6 +124,28 @@ const char* Parameters::id(DistortionControl c) noexcept { return distortionIds[
 const char* Parameters::id(EffectControl control) noexcept
 {
     return effectIds[control];
+}
+
+const char* Parameters::eqId(size_t band, EqControl control) noexcept { return eqBandIds[band][control]; }
+
+oscira::EqSettings Parameters::readEq(bool includeParked) const noexcept
+{
+    oscira::EqSettings result;
+    result.enabled = eqEnabled->load(std::memory_order_relaxed) != 0;
+    if (!includeParked && !result.enabled)
+        return result;
+    for (size_t i = 0; i < result.bands.size(); ++i)
+    {
+        const auto load = [&](EqControl control) { return eqValues[i][control]->load(std::memory_order_relaxed); };
+        auto& band = result.bands[i];
+        band.enabled = load(eqBandEnabled) != 0;
+        if (!includeParked && !band.enabled) continue;
+        band.type = static_cast<oscira::EqType>(static_cast<int>(load(eqType)));
+        band.frequency = load(eqFrequency);
+        band.gain = load(eqGain);
+        band.q = load(eqQ);
+    }
+    return result;
 }
 
 EffectsSettings Parameters::readEffects() const noexcept
@@ -182,6 +214,10 @@ void Parameters::restore(juce::ValueTree restored)
         addDefault(parameterId);
     for (const auto* parameterId : distortionIds)
         addDefault(parameterId);
+    addDefault(eqEnableId);
+    for (const auto& band : eqBandIds)
+        for (const auto* parameterId : band)
+            addDefault(parameterId);
     state.replaceState(restored);
 }
 
@@ -251,6 +287,7 @@ Parameters::Snapshot Parameters::read() const noexcept
         };
     }
     snapshot.effects = readEffects();
+    snapshot.effects.eq = readEq(false);
     return snapshot;
 }
 
@@ -453,5 +490,28 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createLayout()
     cutoff(crushRate, "Crush Rate", 500, 48000, 12000);
     cutoff(preHpHz, "Distortion Pre High-pass Cutoff", 20, 2000, 80);
     cutoff(postLpHz, "Distortion Post Low-pass Cutoff", 500, 20000, 12000);
+
+    const auto logarithmic = [](float minimum, float maximum)
+    {
+        return juce::NormalisableRange<float>(minimum, maximum,
+            [](float low, float high, float position) { return low * std::pow(high / low, position); },
+            [](float low, float high, float value) { return std::log(value / low) / std::log(high / low); });
+    };
+    layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID {eqEnableId, 8}, "EQ Enable", false));
+    for (size_t i = 0; i < oscira::eqBandCount; ++i)
+    {
+        const auto idFor = [i](EqControl c) { return juce::ParameterID {eqId(i, c), 8}; };
+        const auto prefix = "EQ Band " + juce::String(i + 1) + " ";
+        const auto& initial = oscira::eqDefaults[i];
+        layout.add(std::make_unique<juce::AudioParameterBool>(idFor(eqBandEnabled), prefix + "Enable", initial.enabled),
+                   std::make_unique<juce::AudioParameterChoice>(idFor(eqType), prefix + "Type",
+                       juce::StringArray {"Bell", "Low Shelf", "High Shelf", "High Pass", "Low Pass", "Notch"}, static_cast<int>(initial.type)),
+                   std::make_unique<juce::AudioParameterFloat>(idFor(eqFrequency), prefix + "Frequency",
+                       logarithmic(20, 20000), initial.frequency, juce::AudioParameterFloatAttributes().withLabel("Hz").withStringFromValueFunction([](float v, int) { return juce::String(v, 1); })),
+                   std::make_unique<juce::AudioParameterFloat>(idFor(eqGain), prefix + "Gain",
+                       juce::NormalisableRange<float> {-18, 18}, initial.gain, juce::AudioParameterFloatAttributes().withLabel("dB").withStringFromValueFunction([](float v, int) { return juce::String(v, 1); })),
+                   std::make_unique<juce::AudioParameterFloat>(idFor(eqQ), prefix + "Q",
+                       logarithmic(.30f, 12), initial.q, juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float v, int) { return juce::String(v, 2); })));
+    }
     return layout;
 }

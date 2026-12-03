@@ -32,6 +32,10 @@ public:
     enum DistortionControl : size_t { algorithm, crushBits, crushRate, preHpEnabled, preHpHz,
                                      postLpEnabled, postLpHz, distortionControlCount };
     static const char* id(DistortionControl) noexcept;
+    enum EqControl : size_t { eqBandEnabled, eqType, eqFrequency, eqGain, eqQ, eqControlCount };
+    static constexpr const char* eqEnableId = "fx.eq.enabled";
+    static const char* eqId(size_t band, EqControl) noexcept;
+    oscira::EqSettings readEq(bool includeParked = true) const noexcept;
     enum EffectControl : size_t
     {
         distortionEnabled, distortionDrive, distortionTone, distortionMix, distortionOutput,
@@ -76,6 +80,8 @@ private:
     std::array<const std::atomic<float>*, voiceControlCount> voiceValues {};
     std::array<const std::atomic<float>*, distortionControlCount> distortionValues {};
     std::array<const std::atomic<float>*, effectControlCount> effectValues {};
+    const std::atomic<float>* eqEnabled = nullptr;
+    std::array<std::array<const std::atomic<float>*, eqControlCount>, oscira::eqBandCount> eqValues {};
     std::array<std::array<const std::atomic<float>*, lfoControlCount>, ModulationSettings::lfoCount> lfoValues {};
     std::array<std::array<const std::atomic<float>*, routeControlCount>, ModulationSettings::routeCount> routeValues {};
 };

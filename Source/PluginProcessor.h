@@ -34,6 +34,7 @@ public:
     void setStateInformation(const void*, int) override;
 
     double getPreviewSampleRate() const noexcept { return previewSampleRate.load(std::memory_order_relaxed); }
+    oscira::EqResponseMailbox& eqResponse() noexcept { return effects.eqResponse(); }
     oscira::AnalysisCapture& analysisCapture() noexcept { return *capture; }
     oscira::FinalMeter& finalOutputMeter() noexcept { return finalMeter; }
     oscira::ModulationTelemetry& modulationTelemetry() noexcept { return telemetry; }

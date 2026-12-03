@@ -1,11 +1,16 @@
 #pragma once
 
 #include "Parameters.h"
+#include "EqPanel.h"
 
 class EffectsPanel final : public juce::Component
 {
 public:
-    explicit EffectsPanel(Parameters&);
+    EffectsPanel(Parameters&, oscira::EqResponseMailbox&, oscira::OutputAnalysis&);
+    bool isEqOpen() const noexcept { return subview == Subview::eq; }
+    bool eqSpectrumRequested() const noexcept { return isEqOpen() && eq.wantsSpectrum(); }
+    std::function<void()> onSubviewChange;
+    void refreshEq(double rate) { if (isEqOpen()) eq.refresh(rate); }
     void resized() override;
     void paint(juce::Graphics&) override;
     void setPreviewSampleRate(double);
@@ -36,11 +41,13 @@ private:
         size_t count = 0;
     };
 
-    void selectSubview(bool);
+    enum class Subview { rack, distortion, eq };
+    void selectSubview(Subview);
     void refresh();
     Parameters& parameters;
-    juce::TextButton rack {"Rack"}, advanced {"Distortion"};
-    bool showAdvanced = false;
+    juce::TextButton rack {"Rack"}, advanced {"Distortion"}, eqButton {"EQ"};
+    Subview subview = Subview::rack;
+    EqPanel eq;
     double sampleRate = 0.0;
     std::array<Control, Parameters::distortionControlCount> extra;
     std::array<Section, 4> sections;

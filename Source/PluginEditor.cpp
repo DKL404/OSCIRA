@@ -38,7 +38,7 @@ juce::String nativeValue(const juce::RangedAudioParameter& parameter, double val
 class MacroPanel final : public juce::Component, private juce::ListBoxModel
 {
 public:
-    MacroPanel(PatchState& state, juce::AudioProcessor& processor) : patch(state)
+    MacroPanel(PatchState& state, StratumProcessor& processor) : parameters(processor.parameters), patch(state)
     {
         for (auto* parameter : processor.getParameters())
             if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(parameter))
@@ -147,7 +147,19 @@ private:
         if (!juce::isPositiveAndBelow(row, getNumRows())) return;
         const auto& item = rows[static_cast<size_t>(row)];
         g.fillAll(selected ? titanium : row % 2 == 0 ? obsidian : graphite);
-        print(g, item.parameter->getName(128), { 12, 0, width - 330, height }, 14.0f, categoryColor(item.target.id));
+        auto name = item.parameter->getName(128);
+        if (item.target.id.startsWith("fx.eq.band"))
+        {
+            const auto eq = parameters.readEq();
+            for (size_t band = 0; band < eq.bands.size(); ++band)
+            {
+                const auto type = eq.bands[band].type;
+                const bool unusedGain = item.target.id == Parameters::eqId(band, Parameters::eqGain) && !oscira::eqUsesGain(type);
+                const bool unusedQ = item.target.id == Parameters::eqId(band, Parameters::eqQ) && !oscira::eqUsesQ(type);
+                if (unusedGain || unusedQ) name += " (parked)";
+            }
+        }
+        print(g, name, { 12, 0, width - 330, height }, 14.0f, categoryColor(item.target.id));
         print(g, nativeValue(*item.parameter, item.parameter->convertFrom0to1(item.target.minimum)),
               { width - 319, 0, 140, height }, 13.0f, platinum, true);
         print(g, nativeValue(*item.parameter, item.parameter->convertFrom0to1(item.target.maximum)),
@@ -217,6 +229,7 @@ private:
     }
 
     struct Row { juce::RangedAudioParameter* parameter; MacroTarget target; };
+    Parameters& parameters;
     PatchState& patch;
     size_t index = 0;
     std::vector<juce::RangedAudioParameter*> allowed;
@@ -336,7 +349,7 @@ struct StratumEditor::Content final : private juce::MultiTimer
 {
     Content(StratumEditor& view, StratumProcessor& processor, juce::File directory)
         : owner(view), synth(processor), macros(processor.patch, processor.parameters), synthesis(processor.parameters),
-          modulation(processor.parameters), effects(processor.parameters),
+          modulation(processor.parameters), effects(processor.parameters, processor.eqResponse(), analysis),
           browser(processor.patch, std::move(directory)), mapping(processor.patch, processor)
     {
         owner.setLookAndFeel(&look);
@@ -348,6 +361,7 @@ struct StratumEditor::Content final : private juce::MultiTimer
         canvas.addAndMakeVisible(macros);
         canvas.addAndMakeVisible(compactMeter);
         live.onSourceChange = [this] { updateWaveformDemand(); };
+        effects.onSubviewChange = [this] { updateWaveformDemand(); };
         for (auto* button : std::array<juce::TextButton*, 11>{
                  &previous, &next, &browserButton, &favorite, &save, &saveAs, &synthTab, &modTab, &fxTab, &liveTab, &preset })
         {
@@ -391,6 +405,7 @@ struct StratumEditor::Content final : private juce::MultiTimer
         stopTimer(patchTimer);
         stopTimer(monitorTimer);
         synth.analysisCapture().select(oscira::MonitorSource::off);
+        synth.eqResponse().setActive(false);
         synth.finalOutputMeter().setActive(false);
         synth.modulationTelemetry().setView(oscira::ModulationTelemetry::View::none);
         if (activePage != nullptr) pages.removeChildComponent(activePage);
@@ -511,7 +526,10 @@ struct StratumEditor::Content final : private juce::MultiTimer
     void updateWaveformDemand()
     {
         auto& capture = synth.analysisCapture();
-        const auto requested = monitoring && page == Page::live ? live.selectedSource() : oscira::MonitorSource::off;
+        const bool showingEq = monitoring && page == Page::effects && effects.isEqOpen();
+        synth.eqResponse().setActive(showingEq);
+        const auto requested = monitoring && page == Page::live ? live.selectedSource()
+            : showingEq && effects.eqSpectrumRequested() ? oscira::MonitorSource::preEq : oscira::MonitorSource::off;
         if (oscira::AnalysisCapture::source(capture.token()) == requested) return;
         capture.select(requested);
         analysis.suspend();
@@ -546,7 +564,12 @@ private:
         const auto elapsed = (now - lastTick) / 1000.0;
         finalMeter.drain(synth.finalOutputMeter(), elapsed);
         if (page == Page::effects)
+        {
             effects.setPreviewSampleRate(synth.getPreviewSampleRate());
+            if (effects.eqSpectrumRequested())
+                analysis.drain(synth.analysisCapture(), elapsed, true, false);
+            effects.refreshEq(synth.getPreviewSampleRate());
+        }
         if (page == Page::live)
         {
             live.setAvailable(synth.analysisCapture().available());
@@ -607,10 +630,10 @@ private:
     MacroStrip macros;
     SynthesisPanel synthesis;
     ModulationPanel modulation;
+    oscira::OutputAnalysis analysis;
     EffectsPanel effects;
     PresetBrowser browser;
     MacroPanel mapping;
-    oscira::OutputAnalysis analysis;
     oscira::FinalMeterAnalysis finalMeter;
     oscira::CompactOutputMeter compactMeter { finalMeter, synth.finalOutputMeter() };
     oscira::AnalysisPanel live { analysis, finalMeter, synth.analysisCapture(), synth.finalOutputMeter() };

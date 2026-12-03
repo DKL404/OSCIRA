@@ -262,12 +262,12 @@ void set(StratumProcessor& synth, const char* id, float native)
 void migrationAndTransitions()
 {
     StratumProcessor original, restored;
-    check(original.getParameters().size() == 105, "Expected 105 app parameters");
+    check(original.getParameters().size() == 136, "Expected 136 app parameters");
     set(original, "oscA.waveform", 2);
     set(original, "route1.destination", 3);
     check(original.patch.assign(0, "filter.cutoff", 0.8f, 0.2f), "Legacy macro fixture unavailable");
     auto legacy = original.patch.capture().createCopy();
-    removeV071Parameters(legacy);
+    removeParametersAddedSinceV070(legacy);
     for (int i = legacy.getNumChildren(); --i >= 0;)
     {
         const auto name = legacy.getChild(i).getProperty("id").toString();

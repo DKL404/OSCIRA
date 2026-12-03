@@ -10,6 +10,17 @@ Precision retains the 98 original parameter records and appends seven ordered di
 
 Precision uses plug-in code Pr01 and its own VST3 class IDs and library at OSCIRA Precision Experimental/Presets in user application data. Classic uses St01, its original class IDs, and STRATUM/Presets. Preset exchange is explicit and projects keep the instrument identity they saved. Install or uninstall only the Precision bundle when testing the experimental instrument. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the archived source and artifact details.
 
+
+## v0.8.1 Precision parametric EQ
+
+Open **Effects → EQ**. Turn on EQ and enable the bands you want to use. The six slots start as High Pass 30 Hz, Low Shelf 100 Hz, Bell 350 Hz, Bell 2.2 kHz, High Shelf 6.5 kHz and Low Pass 17 kHz. Older Precision patches start with EQ off and all six bands disabled. **Reset to flat** restores these EQ defaults only.
+
+Choose a band to see its type, frequency, gain and Q. Drag its graph node to change frequency and, where applicable, gain. Scroll over a node to adjust Q where applicable. Frequency spans 20 Hz to 20 kHz, limited below Nyquist in DSP. Gain spans -18 to +18 dB and Q spans 0.30 to 12. The shelving slope is fixed at S=1, so shelves park Q. High-pass, low-pass and notch park gain. Parked values remain stored and automatable, and are used again when an applicable type is selected. Frequency, gain and Q support macro assignments.
+
+The amber curve shows the combined effective response and the selected band's response is purple. The optional mint **Pre-EQ spectrum** displays the stereo signal after Distortion, immediately before EQ, on a separate dBFS scale. The five Live sources and the persistent Final meter retain their original behavior.
+
+The Precision order is **Distortion → EQ → Chorus → Delay → Reverb → Output Ceiling**. Latency remains 49 samples. The 31 appended automation records bring Precision to 136 instrument parameters. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for qualification status.
+
 ## Synthesis
 
 - Oscillators A and B each offer **Sine, Sawtooth, Square, Triangle, Pulse, Folded Sine and Additive Organ**, with independent octave (-3 to +3), semitone (-12 to +12), fine tuning (-100 to +100 cents) and level (0 to 100%). Init starts with A on sine at full level and B muted. Tuning and level changes are smoothed, and waveform changes crossfade while preserving phase.

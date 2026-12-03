@@ -133,7 +133,8 @@ void StratumProcessor::renderBlock(juce::AudioBuffer<float>& audio, juce::MidiBu
         telemetry.publish();
     }
     if (tap == oscira::MonitorSource::preFx) captureBus();
-    effects.process(audio, settings.effects, synthesiser.engine.tempo());
+    effects.process(audio, settings.effects, synthesiser.engine.tempo(),
+                    tap == oscira::MonitorSource::preEq ? capture.get() : nullptr, tapToken);
     if (tap == oscira::MonitorSource::postFx) captureBus();
     // Leave the original eight-voice sine engine's peak range linear.
     for (int channel = 0; channel < audio.getNumChannels(); ++channel)

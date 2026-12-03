@@ -1,6 +1,10 @@
 #pragma once
 
+#include "ParametricEq.h"
+#include <cstdint>
 #include <juce_audio_basics/juce_audio_basics.h>
+
+namespace oscira { class AnalysisCapture; }
 
 struct EffectsSettings
 {
@@ -22,6 +26,7 @@ struct EffectsSettings
         float mix = 0.30f;
     } delay;
     struct Reverb { bool enabled = false; float size = 0.5f, decay = 2.5f, damping = 0.5f, width = 0.8f, mix = 0.25f; } reverb;
+    oscira::EqSettings eq;
 };
 
 class EffectsRack
@@ -33,7 +38,9 @@ public:
 
     void prepare(double sampleRate);
     void reset() noexcept;
-    void process(juce::AudioBuffer<float>&, const EffectsSettings&, double bpm) noexcept;
+    void process(juce::AudioBuffer<float>&, const EffectsSettings&, double bpm,
+                 oscira::AnalysisCapture* preEq = nullptr, std::uint64_t token = 0) noexcept;
+    oscira::EqResponseMailbox& eqResponse() noexcept;
 
     float tailSeconds() const noexcept { return reportedTail.load(std::memory_order_relaxed); }
     bool hasActiveTails() const noexcept { return tailSeconds() > 0.0f; }

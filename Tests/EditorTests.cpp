@@ -57,7 +57,7 @@ void checkBindings(StratumEditor& editor, StratumProcessor& synth)
         walk(editor, [&](juce::Component& item)
         {
             auto* param = synth.parameters.state.getParameter(item.getName());
-            if (param == nullptr || item.getName() == "oscA.waveform" || item.getName() == "oscB.waveform"
+            if (param == nullptr || item.getName().startsWith("fx.eq.") || item.getName() == "oscA.waveform" || item.getName() == "oscB.waveform"
                 || (item.getName().startsWith("route") && item.getName().endsWith(".destination"))) return;
             require(ids.insert(item.getName()).second, "Duplicate parameter binding");
             const auto original = param->getValue();

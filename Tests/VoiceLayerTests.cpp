@@ -374,7 +374,7 @@ void testLayerStateAndMonitoring()
         }
     }
     auto legacy = synth.parameters.state.copyState();
-    removeV071Parameters(legacy);
+    removeParametersAddedSinceV070(legacy);
     set(synth, "oscA.unisonCount", 4);
     set(synth, "oscB.unisonCount", 3);
     set(synth, "sub.level", 42);
