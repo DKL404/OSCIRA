@@ -8,9 +8,8 @@ using namespace dark::theme;
 }
 
 void EffectsPanel::Control::configure(juce::Component& parent, Parameters& parameters,
-                                      Parameters::EffectControl control, const char* labelText)
+                                      const char* id, const char* labelText)
 {
-    const auto* id = Parameters::id(control);
     const auto* parameter = parameters.state.getParameter(id);
     label.setText(labelText, juce::dontSendNotification);
     label.setColour(juce::Label::textColourId, steel);
@@ -74,7 +73,7 @@ void EffectsPanel::Section::configure(Parameters& parameters, const char* name, 
     count = rows.size();
     size_t index = 0;
     for (const auto& row : rows)
-        controls[index++].configure(*this, parameters, row.first, row.second);
+        controls[index++].configure(*this, parameters, Parameters::id(row.first), row.second);
 }
 
 void EffectsPanel::Section::paint(juce::Graphics& g)
@@ -93,7 +92,7 @@ void EffectsPanel::Section::resized()
         controls[i].layout(area.removeFromTop(32).withHeight(26));
 }
 
-EffectsPanel::EffectsPanel(Parameters& parameters)
+EffectsPanel::EffectsPanel(Parameters& state) : parameters(state)
 {
     using P = Parameters;
     sections[0].configure(parameters, "DISTORTION", P::distortionEnabled,
@@ -111,13 +110,124 @@ EffectsPanel::EffectsPanel(Parameters& parameters)
 
     for (auto& section : sections)
         addAndMakeVisible(section);
+    addAndMakeVisible(rack);
+    addAndMakeVisible(advanced);
+    rack.onClick = [this] { selectSubview(false); };
+    advanced.onClick = [this] { selectSubview(true); };
+    constexpr const char* labels[] {"Algorithm", "Bit depth", "Crush rate", "Pre high-pass", "Pre cutoff",
+                                   "Post low-pass", "Post cutoff"};
+    for (size_t i = 0; i < extra.size(); ++i)
+    {
+        auto& c = extra[i];
+        c.configure(*this, parameters, Parameters::id(static_cast<P::DistortionControl>(i)), labels[i]);
+        // Change callbacks are additional listeners so JUCE attachments retain gesture ownership.
+        c.slider.onValueChange = [this] { refresh(); };
+        c.box.onChange = [this] { refresh(); };
+    }
+    selectSubview(false);
 }
 
 void EffectsPanel::resized()
 {
     const auto half = (getWidth() - 12) / 2;
-    sections[0].setBounds(0, 0, half, 193);
-    sections[1].setBounds(half + 12, 0, half, 193);
-    sections[2].setBounds(0, 205, half, 249);
-    sections[3].setBounds(half + 12, 205, half, 249);
+    rack.setBounds(0, 0, 82, 23);
+    advanced.setBounds(88, 0, 118, 23);
+    if (showAdvanced)
+    {
+        sections[0].setBounds(0, 30, half, 192);
+        for (size_t i = 0; i < extra.size(); ++i)
+            extra[i].layout({13, 223 + static_cast<int>(i) * 30, half - 26, 25});
+    }
+    else
+    {
+        sections[0].setBounds(0, 30, half, 173);
+        sections[1].setBounds(half + 12, 30, half, 173);
+        sections[2].setBounds(0, 211, half, 243);
+        sections[3].setBounds(half + 12, 211, half, 243);
+    }
+}
+
+
+void EffectsPanel::selectSubview(bool enabled)
+{
+    showAdvanced = enabled;
+    for (size_t i = 1; i < sections.size(); ++i) sections[i].setVisible(!enabled);
+    for (auto& c : extra)
+    {
+        c.label.setVisible(enabled);
+        c.box.setVisible(enabled && c.choiceAttachment != nullptr);
+        c.slider.setVisible(enabled && c.sliderAttachment != nullptr);
+    }
+    rack.setColour(juce::TextButton::buttonColourId, enabled ? graphite : graphite.interpolatedWith(amber, .25f));
+    advanced.setColour(juce::TextButton::buttonColourId, enabled ? graphite.interpolatedWith(amber, .25f) : graphite);
+    resized();
+    refresh();
+}
+
+void EffectsPanel::refresh()
+{
+    if (showAdvanced) repaint();
+}
+
+void EffectsPanel::setPreviewSampleRate(double rate)
+{
+    if (sampleRate == rate) return;
+    sampleRate = rate;
+    refresh();
+}
+
+void EffectsPanel::paint(juce::Graphics& g)
+{
+    if (!showAdvanced) return;
+    const auto d = parameters.readEffects().distortion;
+    const auto half = (getWidth() - 12) / 2;
+    auto pane = getLocalBounds().withTrimmedLeft(half + 12).withTrimmedTop(30);
+    plate(g, pane.toFloat());
+    g.setFont(font(15, false, true));
+    g.setColour(amber);
+    g.drawText(d.bitcrush ? "AMPLITUDE QUANTISATION" : "STATIC TRANSFER", pane.reduced(18, 10).removeFromTop(22), juce::Justification::centredLeft);
+    const auto gain = juce::Decibels::decibelsToGain(d.driveDb);
+    const auto level = static_cast<float>((1 << (d.bits - 1)) - 1);
+    const auto curve = [&](float x)
+    {
+        return d.bitcrush ? std::round(std::clamp(x * gain, -1.0f, 1.0f) * level) / level : std::tanh(x * gain);
+    };
+    auto plot = pane.reduced(18, 0).withTrimmedTop(49).removeFromTop(142);
+    auto wave = pane.reduced(18, 0).withTrimmedTop(239).removeFromTop(104);
+    for (auto area : {plot, wave})
+    {
+        g.setColour(obsidian);
+        g.fillRect(area);
+        g.setColour(titanium);
+        g.drawHorizontalLine(area.getCentreY(), float(area.getX()), float(area.getRight()));
+    }
+    juce::Path graph, waveform;
+    const auto effective = sampleRate > 0 ? std::min<double>(sampleRate, d.crushRate) : d.crushRate;
+    const auto displayHolds = juce::jlimit(2, 60, juce::roundToInt(effective / 400));
+    for (int i = 0; i <= 240; ++i)
+    {
+        const auto p = i / 240.0f;
+        const auto t = d.bitcrush ? std::floor(p * displayHolds) / displayHolds : p;
+        const auto go = [i, p](juce::Path& path, juce::Rectangle<int> area, float value)
+        {
+            const auto x = area.getX() + area.getWidth() * p;
+            const auto y = area.getCentreY() - 0.45f * area.getHeight() * value;
+            if (i == 0) path.startNewSubPath(x, y);
+            else path.lineTo(x, y);
+        };
+        go(graph, plot, curve(2 * p - 1));
+        go(waveform, wave, curve(.72f * std::sin(juce::MathConstants<float>::twoPi * t * 2)));
+    }
+    g.setColour(amber.withAlpha(d.enabled ? 1.0f : .52f));
+    g.strokePath(graph, juce::PathStrokeType(1.7f));
+    g.strokePath(waveform, juce::PathStrokeType(1.7f));
+    g.setColour(steel);
+    g.setFont(font(12));
+    g.drawText("Static core at configured drive  |  Output -1 to +1", plot.translated(0, plot.getHeight()).withHeight(21), juce::Justification::centredLeft);
+    g.drawText("ILLUSTRATIVE WAVEFORM  /  " + juce::String(d.bitcrush ? "SAMPLE AND HOLD" : "STATIC CORE"),
+               wave.translated(0, -24).withHeight(22), juce::Justification::centredLeft);
+    const auto caption = d.bitcrush ? "Clock " + juce::String(d.crushRate, 0) + " Hz configured  /  "
+        + (sampleRate > 0 ? juce::String(effective, 0) + " Hz effective" : "session rate unavailable")
+        : "Crush controls are parked in Soft Clip.";
+    g.drawText(caption, wave.translated(0, wave.getHeight() + 5).withHeight(21), juce::Justification::centredLeft);
 }

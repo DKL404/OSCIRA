@@ -4,7 +4,14 @@
 
 struct EffectsSettings
 {
-    struct Distortion { bool enabled = false; float driveDb = 6.0f, tone = 0.65f, mix = 0.35f, outputDb = 0.0f; } distortion;
+    struct Distortion
+    {
+        bool enabled = false;
+        float driveDb = 6.0f, tone = 0.65f, mix = 0.35f, outputDb = 0.0f;
+        bool bitcrush = false, preHp = false, postLp = false;
+        int bits = 8;
+        float crushRate = 12000, preHz = 80, postHz = 12000;
+    } distortion;
     struct Chorus { bool enabled = false; float rate = 0.35f, depthMs = 3.0f, width = 0.7f, mix = 0.30f; } chorus;
     struct Delay
     {
@@ -20,7 +27,8 @@ struct EffectsSettings
 class EffectsRack
 {
 public:
-    EffectsRack();
+    static constexpr int precisionLatency = 49;
+    explicit EffectsRack(bool precision = false);
     ~EffectsRack();
 
     void prepare(double sampleRate);

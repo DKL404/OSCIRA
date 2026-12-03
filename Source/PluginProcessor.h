@@ -8,15 +8,16 @@
 class StratumProcessor final : public juce::AudioProcessor
 {
 public:
-    StratumProcessor();
+    explicit StratumProcessor(bool precision = false);
 
     void prepareToPlay(double sampleRate, int maximumBlockSize) override;
     void releaseResources() override;
     bool isBusesLayoutSupported(const BusesLayout&) const override;
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using juce::AudioProcessor::processBlock;
+    void processBlockBypassed(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
-    const juce::String getName() const override { return "Oscira"; }
+    const juce::String getName() const override { return precisionContract ? "OSCIRA Precision" : "Oscira"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -40,6 +41,9 @@ public:
     PatchState patch { parameters };
 
 private:
+    void renderBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool hostMuted);
+    const bool precisionContract;
+    bool bypassed = false;
     std::atomic<double> previewSampleRate { 0.0 };
     Parameters::Snapshot settings {};
     std::array<SynthVoice*, 8> voices {};

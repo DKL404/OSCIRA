@@ -11,8 +11,12 @@
 #include <chrono>
 #include <cmath>
 #include <iostream>
+#include <functional>
 #include <stdexcept>
 #include <string_view>
+#define NOMINMAX
+#include <Windows.h>
+#include <Psapi.h>
 
 void testVoiceEngine();
 void testModulationEngine();
@@ -26,11 +30,16 @@ void testExpandedEditor();
 int profileExpandedProduction();
 int profileUnisonProduction(bool);
 void testVoiceLayers();
+void testDistortionQualification(bool precision = false);
+void testPrecision();
+int renderDistortionQualification(const juce::File&);
+int stressDistortionQualification();
 int testLayerHeapStress();
 int renderLayerProduction(const juce::File&);
 int renderExpandedProduction(const juce::File&);
 void testAdvancedMonitoring();
 void selectCompiledMonitorSource(void*, int);
+void setCompiledCharacterMacro(void*, double);
 void testAdvancedMonitorEditor();
 int renderAdvancedMonitor(const juce::File&);
 int profileAdvancedMonitor();
@@ -155,7 +164,7 @@ void testProcessor()
 {
     StratumProcessor synth;
     require(synth.acceptsMidi() && !synth.producesMidi(), "MIDI capability changed");
-    require(synth.getParameters().size() == 98, "Expected 98 host parameters");
+    require(synth.getParameters().size() == 105, "Expected 105 host parameters");
     require(synth.parameters.read().oscillators[0].level == 1.0f && synth.parameters.read().oscillators[1].level == 0.0f,
             "Legacy default sound changed");
     synth.prepareToPlay(testSampleRate, 4800);
@@ -356,7 +365,45 @@ struct CompiledTiming
     std::vector<double> microseconds;
 };
 
-void timeCompiled(vst::IComponent& component, EffectAutomation& automation, std::vector<CompiledTiming>& timings)
+bool fingerprintAudio = false;
+bool exerciseAutomation = false;
+bool variableBlocks = false;
+bool recordMemory = false;
+bool delayAlignedNoise = false;
+int noiseStartShift = 0;
+
+void memoryMark(const char* label)
+{
+    if (!recordMemory) return;
+    PROCESS_MEMORY_COUNTERS_EX counters {};
+    counters.cb = sizeof(counters);
+    if (K32GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters), sizeof(counters)))
+        std::cout << "memory," << label << ',' << counters.PrivateUsage << ','
+                  << counters.WorkingSetSize << ',' << counters.PeakPagefileUsage << '\n';
+}
+
+void moduleMemory(void* module)
+{
+    if (!recordMemory) return;
+    auto process = GetCurrentProcess();
+    MODULEINFO info {};
+    SYSTEM_INFO system {};
+    GetSystemInfo(&system);
+    if (!K32GetModuleInformation(process, static_cast<HMODULE>(module), &info, sizeof(info))) return;
+    std::vector<PSAPI_WORKING_SET_EX_INFORMATION> pages((info.SizeOfImage + system.dwPageSize - 1) / system.dwPageSize);
+    for (size_t i = 0; i < pages.size(); ++i)
+        pages[i].VirtualAddress = static_cast<char*>(info.lpBaseOfDll) + i * system.dwPageSize;
+    if (!K32QueryWorkingSetEx(process, pages.data(), static_cast<DWORD>(pages.size() * sizeof(pages[0])))) return;
+    size_t resident = 0, shared = 0;
+    for (const auto& page : pages)
+    {
+        resident += page.VirtualAttributes.Valid ? system.dwPageSize : 0;
+        shared += page.VirtualAttributes.Valid && page.VirtualAttributes.Shared ? system.dwPageSize : 0;
+    }
+    std::cout << "image,mapped-resident-shared," << info.SizeOfImage << ',' << resident << ',' << shared << '\n';
+}
+
+void timeCompiled(vst::IComponent& component, EffectAutomation& automation, std::vector<CompiledTiming>& timings, const std::array<vst::ParamID, 7>& distortionIds, vst::ParamID mixId)
 {
     using namespace Steinberg;
     vst::IAudioProcessor* raw = nullptr;
@@ -364,7 +411,7 @@ void timeCompiled(vst::IComponent& component, EffectAutomation& automation, std:
             "Timed VST3 audio processor unavailable");
     const auto release = [](auto* object) { object->release(); };
     std::unique_ptr<vst::IAudioProcessor, decltype(release)> audio(raw, release);
-    std::array<float, 97> left {}, right {};
+    std::array<float, 256> left {}, right {};
     float* pointers[] {left.data(), right.data()};
     vst::AudioBusBuffers output;
     output.numChannels = 2;
@@ -378,19 +425,43 @@ void timeCompiled(vst::IComponent& component, EffectAutomation& automation, std:
     render.inputEvents = &notes;
     for (auto& fixture : timings)
     {
-        vst::ProcessSetup setup {vst::kRealtime, vst::kSample32, 97, fixture.rate};
+        vst::ProcessSetup setup {vst::kRealtime, vst::kSample32, 256, fixture.rate};
         require(audio->setupProcessing(setup) == kResultOk
                 && component.activateBus(vst::kAudio, vst::kOutput, 0, true) == kResultOk
                 && component.activateBus(vst::kEvent, vst::kInput, 0, true) == kResultOk
                 && component.setActive(true) == kResultOk && audio->setProcessing(true) == kResultOk,
                 "Could not initialise compiled timing fixture");
         render.numSamples = fixture.size;
-        constexpr int warmup = 256, measured = 16384;
+        constexpr int warmup = 256;
+        const auto measured = fingerprintAudio ? 2048 : fixture.rate == 192000 && fixture.size == 32 ? 100000 : 16384;
+        std::uint64_t fingerprint = 14695981039346656037ull;
         fixture.microseconds.reserve(fixture.microseconds.size() + measured);
-        for (int block = 0; block < warmup + measured; ++block)
+        for (int block = 0; block < warmup + (variableBlocks ? 4 * measured : measured); ++block)
         {
+            if (block % 48 == 0) juce::Timer::callPendingTimersSynchronously();
+            if (recordMemory && (block % 512 == 132 || block % 512 == 260))
+                memoryMark("transition");
+            if (variableBlocks) render.numSamples = std::array<int,4>{32,64,97,256}[size_t(block % 4)];
             const auto phase = block % 2048;
             render.inputParameterChanges = block == 0 ? &automation : nullptr;
+            if (exerciseAutomation)
+            {
+                const auto step = block % 512;
+                const auto cycle = block / 512;
+                if (step == 0 || step == 32 || step == 64 || step == 128 || step == 256 || step == 384)
+                {
+                    const bool active = step >= 64 && step < 384;
+                    automation.set(distortionIds[0], active ? 1 : 0);
+                    automation.set(distortionIds[1], cycle % 2 ? .27 : .8);
+                    automation.set(distortionIds[4], step >= 128 ? .31 : .84);
+                    automation.set(distortionIds[2], active && step >= 128 ? 1 : 0);
+                    automation.set(distortionIds[3], active && step >= 256 ? 1 : 0);
+                    automation.set(distortionIds[5], cycle % 2 ? .44 : .77);
+                    automation.set(distortionIds[6], cycle % 2 ? .63 : .25);
+                    automation.set(mixId, step == 384 ? 0 : step == 256 ? .42 : .86);
+                    render.inputParameterChanges = &automation;
+                }
+            }
             notes.count = phase == 0 || phase == 1800 ? 8 : 0;
             for (int i = 0; i < notes.count; ++i)
             {
@@ -413,14 +484,113 @@ void timeCompiled(vst::IComponent& component, EffectAutomation& automation, std:
             const auto result = audio->process(render);
             const auto elapsed = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
             require(result == kResultOk, "Compiled timing fixture could not render");
-            if (block >= warmup) fixture.microseconds.push_back(elapsed);
+            if (block >= warmup && (!variableBlocks || render.numSamples == fixture.size))
+            {
+                fixture.microseconds.push_back(elapsed);
+                if (fingerprintAudio)
+                    for (int i = 0; i < fixture.size; ++i)
+                    {
+                        if (delayAlignedNoise)
+                        {
+                            const auto frame = block * fixture.size + i;
+                            const auto first = warmup * fixture.size + noiseStartShift;
+                            const auto last = (warmup + measured) * fixture.size - 49 + noiseStartShift;
+                            if (frame < first || frame >= last) continue;
+                        }
+                        for (const auto sample : {left[size_t(i)], right[size_t(i)]})
+                        {
+                            std::uint32_t bits;
+                            std::memcpy(&bits, &sample, sizeof(bits));
+                            fingerprint = (fingerprint ^ bits) * 1099511628211ull;
+                        }
+                    }
+            }
         }
+        if (fingerprintAudio)
+            std::cout << "audio," << fixture.rate << ',' << fixture.size << ',' << fingerprint << '\n';
+        memoryMark("armed-rate-complete");
         audio->setProcessing(false);
         component.setActive(false);
     }
 }
 
-std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChanges* automation)
+void timeSerial441(vst::IComponent& first, Steinberg::IPluginFactory& factory, const Steinberg::TUID classId, EffectAutomation& automation, int variant)
+{
+    using namespace Steinberg;
+    const auto cleanup = [](auto* object) { if (object != nullptr) object->release(); };
+    std::array<std::unique_ptr<vst::IComponent, decltype(cleanup)>, 2> extra {{
+        {nullptr, cleanup}, {nullptr, cleanup}
+    }};
+    for (auto& item : extra)
+    {
+        vst::IComponent* raw = nullptr;
+        require(factory.createInstance(classId, INLINE_UID_OF(vst::IComponent), reinterpret_cast<void**>(&raw)) == kResultOk,
+                "Could not instantiate serial VST3 fixture");
+        item.reset(raw);
+        require(item->initialize(nullptr) == kResultOk, "Serial VST3 initialise failed");
+    }
+    std::array<vst::IComponent*, 3> components { &first, extra[0].get(), extra[1].get() };
+    std::array<std::unique_ptr<vst::IAudioProcessor, decltype(cleanup)>, 3> audio {{
+        {nullptr, cleanup}, {nullptr, cleanup}, {nullptr, cleanup}
+    }};
+    std::array<std::array<float, 256>, 2> channels {};
+    float* pointers[] {channels[0].data(),channels[1].data()};
+    vst::AudioBusBuffers output;
+    output.numChannels=2;output.channelBuffers32=pointers;
+    vst::ProcessData render;
+    render.processMode=vst::kRealtime;render.symbolicSampleSize=vst::kSample32;
+    render.numOutputs=1;render.outputs=&output;render.numSamples=256;
+    NoteEvents notes;render.inputEvents=&notes;
+    for (size_t i = 0; i < components.size(); ++i)
+    {
+        auto& c = *components[i];
+        vst::IAudioProcessor* p = nullptr;
+        require(c.queryInterface(INLINE_UID_OF(vst::IAudioProcessor), reinterpret_cast<void**>(&p)) == kResultOk, "Missing serial processor");
+        audio[i].reset(p);
+        vst::ProcessSetup setup {vst::kRealtime,vst::kSample32,256,44100.0};
+        require(p->setupProcessing(setup)==kResultOk && c.activateBus(vst::kAudio,vst::kOutput,0,true)==kResultOk
+                && c.activateBus(vst::kEvent,vst::kInput,0,true)==kResultOk && c.setActive(true)==kResultOk
+                && p->setProcessing(true)==kResultOk,"Serial VST3 setup failed");
+    }
+    std::vector<double> single, series;
+    constexpr int warmup = 256, count = 2048;
+    single.reserve(count*3);series.reserve(count);
+    for (int block=0;block<warmup+count;++block)
+    {
+        const auto position=block%512;
+        render.inputParameterChanges=block==0?&automation:nullptr;
+        notes.count=position==0||position==450?8:0;
+        for (int i=0;i<notes.count;++i)
+        {
+            auto& note=notes.events[size_t(i)];note={};
+            if(position==0){note.type=vst::Event::kNoteOnEvent;note.noteOn.pitch=static_cast<int16>(48+i);note.noteOn.noteId=i;note.noteOn.velocity=.63f;}
+            else {note.type=vst::Event::kNoteOffEvent;note.noteOff.pitch=static_cast<int16>(48+i);note.noteOff.noteId=i;}
+        }
+        if(block%16==0)juce::Timer::callPendingTimersSynchronously();
+        auto group=std::chrono::steady_clock::now();
+        for(auto& p : audio)
+        {
+            auto start=std::chrono::steady_clock::now();
+            require(p->process(render)==kResultOk,"Serial VST3 process failed");
+            if(block>=warmup)single.push_back(std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count());
+        }
+        if(block>=warmup)series.push_back(std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-group).count());
+    }
+    auto report=[variant](auto& times,const char* scope)
+    {
+        std::sort(times.begin(),times.end());
+        auto n=times.size();
+        auto misses=times.end()-std::upper_bound(times.begin(),times.end(),256e6/44100);
+        std::cout<<scope<<",44100,256,"<<variant<<','<<times[n/2]<<','<<times[n*95/100]<<','<<times[n*99/100]<<','
+                 <<times.back()<<','<<misses<<','<<n<<'\n';
+    };
+    report(single,"serial-individual");report(series,"serial-group");
+    for(size_t i=0;i<audio.size();++i){audio[i]->setProcessing(false);components[i]->setActive(false);audio[i].reset();}
+    for(auto& item:extra)item->terminate();
+}
+
+std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChanges* automation,
+                                const std::function<vst::IParameterChanges*(int)>& timeline = {})
 {
     using namespace Steinberg;
     vst::IAudioProcessor* raw = nullptr;
@@ -437,7 +607,8 @@ std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChang
             && audio->setProcessing(true) == kResultOk, "Could not start VST3 rendering");
 
     std::vector<float> samples;
-    const int blocks = automation == nullptr ? 3 : 48;
+    const int blocks = timeline ? 108 : automation == nullptr ? 3 : 48;
+    const int length = timeline ? 96 : blockSize;
     samples.reserve(static_cast<size_t>(blocks * 2 * blockSize));
     std::array<float, blockSize> left {}, right {};
     float* pointers[] { left.data(), right.data() };
@@ -448,15 +619,15 @@ std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChang
     vst::ProcessData render;
     render.processMode = vst::kRealtime;
     render.symbolicSampleSize = vst::kSample32;
-    render.numSamples = blockSize;
+    render.numSamples = length;
     render.numOutputs = 1;
     render.outputs = &output;
     render.inputEvents = &notes;
 
     for (int block = 0; block < blocks; ++block)
     {
-        render.inputParameterChanges = block == 0 ? automation : nullptr;
-        notes.count = block < 2 ? static_cast<int32>(notes.events.size()) : 0;
+        render.inputParameterChanges = timeline ? timeline(block) : block == 0 ? automation : nullptr;
+        notes.count = timeline ? (block == 0 || block == 96 ? 1 : 0) : block < 2 ? static_cast<int32>(notes.events.size()) : 0;
         for (int i = 0; i < notes.count; ++i)
         {
             auto& event = notes.events[static_cast<size_t>(i)];
@@ -465,37 +636,42 @@ std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChang
             event.type = block == 0 ? vst::Event::kNoteOnEvent : vst::Event::kNoteOffEvent;
             if (block == 0)
             {
-                event.noteOn.pitch = static_cast<int16>(55 + i);
+                event.noteOn.pitch = static_cast<int16>(timeline ? 71 : 55 + i);
                 event.noteOn.noteId = i;
-                event.noteOn.velocity = 0.8f;
+                event.noteOn.velocity = timeline ? 0.45f : 0.8f;
             }
             else
             {
-                event.noteOff.pitch = static_cast<int16>(55 + i);
+                event.noteOff.pitch = static_cast<int16>(timeline ? 71 : 55 + i);
                 event.noteOff.noteId = i;
             }
         }
         require(audio->process(render) == kResultOk, "Compiled VST3 could not render a note sequence");
-        samples.insert(samples.end(), left.begin(), left.end());
-        samples.insert(samples.end(), right.begin(), right.end());
+        samples.insert(samples.end(), left.begin(), left.begin() + length);
+        samples.insert(samples.end(), right.begin(), right.begin() + length);
     }
 
     audio->setProcessing(false);
     component.setActive(false);
-    require(std::any_of(samples.begin(), samples.end(), [](float sample) { return std::abs(sample) > 0.05f; }),
-            "Compiled VST3 produced no audible samples");
+    float peak = 0;
+    for (float sample : samples) peak = std::max(peak, std::abs(sample));
+    if (peak <= (timeline ? 0.001f : 0.05f))
+        throw std::runtime_error("Compiled VST3 produced no audible samples (peak " + std::to_string(peak) + ")");
     return samples;
 }
 
 std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool legacy, std::vector<float>& rendered, std::vector<float>& wet, bool showEditor = false, int monitorSource = 0,
-    std::vector<double>* compatibility = nullptr, bool expandedCandidate = true, juce::MemoryBlock* savedPatch = nullptr, const juce::MemoryBlock* migratedPatch = nullptr, bool includeExpandedRecords = false, bool includesLayers = true, std::vector<CompiledTiming>* timings = nullptr, std::vector<float>* shaped = nullptr)
+    std::vector<double>* compatibility = nullptr, bool expandedCandidate = true, juce::MemoryBlock* savedPatch = nullptr, const juce::MemoryBlock* migratedPatch = nullptr, bool includeExpandedRecords = false, bool includesLayers = true, std::vector<CompiledTiming>* timings = nullptr, std::vector<float>* shaped = nullptr, bool includesDistortion = true, int profileMode = 0, unsigned expectedLatency = 0, bool captureInitialState = false, bool precisionTransitions = false)
 {
     using namespace Steinberg;
     using namespace Steinberg::Vst;
 
     std::array<ParamID, 69> legacyIds {};
     juce::DynamicLibrary module;
+    memoryMark("pre-module");
     require(module.open(modulePath), "Could not load the compiled VST3 module");
+    memoryMark("module-open");
+    moduleMemory(module.getNativeHandle());
     const auto init = reinterpret_cast<bool (*)()>(module.getFunction("InitDll"));
     const auto exit = reinterpret_cast<bool (*)()>(module.getFunction("ExitDll"));
     const auto getFactory = reinterpret_cast<GetFactoryProc>(module.getFunction("GetPluginFactory"));
@@ -505,6 +681,7 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
         std::unique_ptr<IPluginFactory, decltype(release)> factory(getFactory(), release);
         require(factory != nullptr, "VST3 factory missing");
         IComponent* rawComponent = nullptr;
+        TUID componentClass {};
         for (int32 i = 0; i < factory->countClasses(); ++i)
         {
             PClassInfo info {};
@@ -513,12 +690,14 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
                 require(factory->createInstance(info.cid, INLINE_UID_OF(IComponent),
                                                 reinterpret_cast<void**>(&rawComponent)) == kResultOk,
                         "Could not instantiate the VST3 component");
+                std::memcpy(componentClass, info.cid, sizeof(TUID));
                 break;
             }
         }
 
         std::unique_ptr<IComponent, decltype(release)> component(rawComponent, release);
         require(component != nullptr && component->initialize(nullptr) == kResultOk, "VST3 component failed to initialise");
+        memoryMark("component-created");
         require(component->getBusCount(kEvent, kInput) == 1, "VST3 MIDI input bus missing");
         TUID controllerId {};
         require(component->getControllerClassId(controllerId) == kResultOk, "VST3 controller class missing");
@@ -585,7 +764,10 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
             u"Noise Level"
         };
         std::array<ParamID, added.size()> expandedParamIds {};
-        size_t addedCount = 0, layerCount = 0;
+        constexpr std::u16string_view distortionNames[] {u"Distortion Algorithm", u"Crush Bit Depth", u"Distortion Pre High-pass Enable", u"Distortion Post Low-pass Enable", u"Crush Rate", u"Distortion Pre High-pass Cutoff", u"Distortion Post Low-pass Cutoff"};
+        std::array<ParamID, std::size(layerNames)> layerParamIds {};
+        std::array<ParamID, std::size(distortionNames)> distortionParamIds {};
+        size_t addedCount = 0, layerCount = 0, distortionCount = 0;
         if (compatibility != nullptr) compatibility->clear();
         const auto appendCompatibility = [&](const ParameterInfo& info)
         {
@@ -631,7 +813,15 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
                 {
                     require(addedCount == added.size() && layerCount == static_cast<size_t>(layer - layerNames)
                             && (info.flags & ParameterInfo::kCanAutomate) != 0, "Layer parameter ordering or automation changed");
-                    ++layerCount;
+                    if (includeExpandedRecords && includesLayers) appendCompatibility(info);
+                    layerParamIds[layerCount++] = info.id;
+                }
+                else if (const auto distortion = std::find(std::begin(distortionNames), std::end(distortionNames), name);
+                         distortion != std::end(distortionNames))
+                {
+                    require(layerCount == std::size(layerNames) && distortionCount == static_cast<size_t>(distortion - distortionNames)
+                            && (info.flags & ParameterInfo::kCanAutomate) != 0, "Provisional distortion ordering changed");
+                    distortionParamIds[distortionCount++] = info.id;
                 }
                 continue;
             }
@@ -654,6 +844,47 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
 
         require(addedCount == (expandedCandidate ? added.size() : 0), "Compiled expanded parameter count changed");
         require(layerCount == (includesLayers ? std::size(layerNames) : 0), "Compiled layer parameter count changed");
+        require(distortionCount == (includesDistortion ? std::size(distortionNames) : 0), "Qualification parameter count changed");
+        vst::IAudioProcessor* latencyQuery = nullptr;
+        require(component->queryInterface(INLINE_UID_OF(vst::IAudioProcessor), reinterpret_cast<void**>(&latencyQuery)) == kResultOk,
+                "VST3 host latency interface unavailable");
+        const auto hostLatency = latencyQuery->getLatencySamples();
+        std::unique_ptr<IAudioProcessor, decltype(release)> latencyProcessor(latencyQuery, release);
+        require(hostLatency == expectedLatency, "Declared VST3 host latency changed");
+        if (expectedLatency != 0 && timings == nullptr)
+        {
+            require(component->activateBus(kAudio, kOutput, 0, true) == kResultOk, "Precision output bus activation failed");
+            for (double rate : {44100., 48000., 96000., 192000.})
+            {
+                ProcessSetup setup { kOffline, kSample32, 97, rate };
+                require(latencyProcessor->setupProcessing(setup) == kResultOk
+                        && latencyProcessor->getLatencySamples() == expectedLatency
+                        && component->setActive(true) == kResultOk
+                        && latencyProcessor->getLatencySamples() == expectedLatency
+                        && latencyProcessor->setProcessing(true) == kResultOk, "Precision latency changed on activation or rate change");
+                std::array<float, 97> left {}, right {};
+                float* channels[] {left.data(), right.data()};
+                AudioBusBuffers bus;
+                bus.numChannels = 2;
+                bus.channelBuffers32 = channels;
+                ProcessData block;
+                block.processMode = kOffline;
+                block.symbolicSampleSize = kSample32;
+                block.numOutputs = 1;
+                block.outputs = &bus;
+                for (int length : {32, 97, 64})
+                {
+                    block.numSamples = length;
+                    require(latencyProcessor->process(block) == kResultOk
+                            && latencyProcessor->getLatencySamples() == expectedLatency, "Precision latency changed during offline variable-block processing");
+                }
+                require(latencyProcessor->setProcessing(false) == kResultOk
+                        && component->setActive(false) == kResultOk
+                        && latencyProcessor->getLatencySamples() == expectedLatency, "Precision latency changed after deactivation");
+            }
+            std::cout << "PASS: latency before/after activation, offline processing and four sample-rate changes\n";
+        }
+        std::cout << "PASS: declared VST3 host latency " << hostLatency << " samples\n";
         juce::Component host;
         std::unique_ptr<IPlugView, decltype(release)> view(nullptr, release);
         if (showEditor)
@@ -669,12 +900,49 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
         if (migratedPatch != nullptr)
         {
             StateStream stream(*migratedPatch);
-            require(component->setState(&stream) == kResultOk, "Compiled module could not restore accepted v0.6.4 state");
+            require(component->setState(&stream) == kResultOk, "Compiled module could not restore accepted patch state");
+            require(latencyProcessor->getLatencySamples() == expectedLatency, "VST3 latency changed after state restoration");
+        }
+        if (captureInitialState && savedPatch != nullptr)
+        {
+            StateStream stream;
+            require(component->getState(&stream) == kResultOk && stream.bytes.getSize() > 0, "Could not export original dry patch");
+            *savedPatch = stream.bytes;
         }
         rendered = renderModule(*component, nullptr);
         EffectAutomation automation(idsByName);
         wet = renderModule(*component, &automation);
-        if (timings != nullptr) timeCompiled(*component, automation, *timings);
+        require(latencyProcessor->getLatencySamples() == expectedLatency, "VST3 latency changed after note rendering");
+        memoryMark("warm-instance");
+        moduleMemory(module.getNativeHandle());
+        if (timings != nullptr)
+        {
+            if (profileMode != 0)
+            {
+                for (auto i : {0u, 6u}) automation.set(layerParamIds[i], 1);
+                automation.set(idsByName[9], .62);
+                automation.set(layerParamIds[14], .28);
+                automation.set(layerParamIds[15], 1);
+                automation.set(layerParamIds[16], .20);
+                if (profileMode == 11)
+                {
+                    for (auto index : {46u, 51u, 56u, 63u})
+                        automation.set(idsByName[index], 0);
+                }
+                else if (profileMode >= 3)
+                {
+                    automation.set(distortionParamIds[0], profileMode != 6 && profileMode != 7 ? 1 : 0);
+                    automation.set(distortionParamIds[2], profileMode <= 5 || profileMode == 9 ? 1 : 0);
+                    automation.set(distortionParamIds[3], profileMode <= 5 || profileMode == 10 ? 1 : 0);
+                    automation.set(idsByName[46], profileMode == 7 ? 0 : 1);
+                    automation.set(idsByName[49], profileMode == 4 ? .5 : profileMode == 5 ? 0 : 1);
+                }
+            }
+            if (profileMode != 0 && timings->empty())
+                timeSerial441(*component, *factory, componentClass, automation, profileMode);
+            else
+                timeCompiled(*component, automation, *timings, distortionParamIds, idsByName[49]);
+        }
         if (shaped != nullptr)
         {
             shaped->clear();
@@ -699,7 +967,157 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
                 shaped->insert(shaped->end(), render.begin(), render.end());
             }
         }
-        if (savedPatch != nullptr)
+        if (precisionTransitions)
+        {
+            const auto measure = [&](int scenario)
+            {
+                EffectAutomation controls(idsByName);
+                for (auto i : {0u, 5u, 9u, 10u, 34u, 37u, 40u, 43u, 51u, 56u, 63u}) controls.set(idsByName[i], 0);
+                for (auto i : {36u, 39u, 42u, 45u}) controls.set(idsByName[i], .5);
+                controls.set(idsByName[4], .4);
+                controls.set(idsByName[16], 1);
+                controls.set(idsByName[47], 0);
+                controls.set(idsByName[48], 1);
+                controls.set(idsByName[50], 2.0 / 3.0);
+                controls.set(distortionParamIds[1], 1);
+                controls.set(distortionParamIds[4], 1);
+                controls.set(distortionParamIds[2], 0);
+                controls.set(distortionParamIds[3], 0);
+                const auto timeline = [&](int block) -> vst::IParameterChanges*
+                {
+                    const bool after = block >= 34;
+                    if (block != 0 && block != 34 && !(scenario == 6 && (block == 37 || block == 42)))
+                        return nullptr;
+                    const bool enabled = scenario != -1 && (scenario == 2 ? after : scenario == 3 ? !after : true);
+                    const bool crush = scenario == 0 ? after : scenario == 1 ? !after
+                                     : scenario == 6 ? (block >= 34 && block < 37) || block >= 42 : true;
+                    const float mix = scenario == 4 ? float(after) : scenario == 5 ? float(!after)
+                                    : scenario == 6 && block >= 37 && block < 42 ? .42f : 1.0f;
+                    controls.set(idsByName[46], enabled ? 1 : 0);
+                    controls.set(idsByName[49], mix);
+                    controls.set(distortionParamIds[0], crush ? 1 : 0);
+                    return &controls;
+                };
+                return renderModule(*component, &controls, timeline);
+            };
+            const auto dryReference = measure(-1);
+            double referencePeak = 0;
+            for (size_t i = 34*96*2; i < 70*96*2; ++i)
+                referencePeak = std::max(referencePeak, std::abs(double(dryReference[i])));
+            std::cout << "Precision transition reference peak in comparison window: " << referencePeak << " FS\n";
+            require(referencePeak > .002, "Compiled transition reference was silent in the comparison window");
+            const char* transitionNames[] {"Soft->Bitcrush","Bitcrush->Soft","bypass->active","active->bypass",
+                "zero->wet","wet->zero","interrupted"};
+            for (int i = 0; i < 7; ++i)
+            {
+                const auto output = measure(i);
+                double peak = 0;
+                for (size_t j = 34*96*2; j < 70*96*2; ++j)
+                    peak = std::max(peak, double(std::abs(output[j] - dryReference[j])));
+                const auto db = 20 * std::log10(std::max(peak, 1e-20));
+                std::cout << "Compiled Precision transition " << transitionNames[i] << ": " << db << " dBFS\n";
+                require(peak > 1e-8, "Compiled transition did not exercise a wet signal");
+                require(db < -60, "Native Precision transition exceeded -60 dBFS");
+            }
+            std::cout << "PASS: seven compiled note-driven Precision transition references\n";
+            ParamID bypassId {};
+            bool haveBypass = false;
+            for (int32 i = 0; i < controller->getParameterCount(); ++i)
+            {
+                ParameterInfo info {};
+                if (controller->getParameterInfo(i, info) == kResultOk && (info.flags & ParameterInfo::kIsBypass))
+                {
+                    bypassId = info.id;
+                    haveBypass = true;
+                    break;
+                }
+            }
+            require(haveBypass, "Compiled Precision host bypass parameter not exposed by JUCE");
+            EffectAutomation bypassControls(idsByName);
+            for (auto index : {0u, 5u, 9u, 10u, 34u, 37u, 40u, 43u, 46u, 51u, 56u, 63u})
+                bypassControls.set(idsByName[index], 0);
+            bypassControls.set(idsByName[4], .4);
+            const auto bypassTimeline = [&](int block) -> vst::IParameterChanges*
+            {
+                if (block != 0 && block != 34 && block != 70) return nullptr;
+                bypassControls.set(bypassId, block == 34 ? 1.0 : 0.0);
+                return &bypassControls;
+            };
+            const auto bypassed = renderModule(*component, &bypassControls, bypassTimeline);
+            require(std::any_of(bypassed.begin(), bypassed.begin()+34*96*2, [](auto x) {return std::abs(x) > .002f;}),
+                    "Compiled bypass test did not start from an audible note");
+            require(std::all_of(bypassed.begin()+34*96*2, bypassed.begin()+70*96*2, [](auto x) {return x == 0;})
+                    && latencyProcessor->getLatencySamples() == 49, "Compiled host bypass was audible or changed latency");
+            std::cout << "PASS: JUCE VST3 host bypass produced silence while retaining 49 samples\n";
+
+            if (!showEditor)
+            {
+                struct Recorder final : IComponentHandler
+                {
+                    std::array<ParamID, 2> targets {};
+                    std::array<int, 2> begins {}, changes {}, ends {};
+                    std::array<ParamValue, 2> values {};
+                    tresult PLUGIN_API queryInterface(const TUID, void** result) override
+                    {
+                        *result = nullptr;
+                        return kNoInterface;
+                    }
+                    uint32 PLUGIN_API addRef() override { return 1; }
+                    uint32 PLUGIN_API release() override { return 1; }
+                    tresult PLUGIN_API beginEdit(ParamID id) override
+                    {
+                        for (size_t i=0;i<targets.size();++i) if (targets[i]==id) ++begins[i];
+                        return kResultOk;
+                    }
+                    tresult PLUGIN_API performEdit(ParamID id, ParamValue value) override
+                    {
+                        for (size_t i=0;i<targets.size();++i) if (targets[i]==id) { ++changes[i]; values[i]=value; }
+                        return kResultOk;
+                    }
+                    tresult PLUGIN_API endEdit(ParamID id) override
+                    {
+                        for (size_t i=0;i<targets.size();++i) if (targets[i]==id) ++ends[i];
+                        return kResultOk;
+                    }
+                    tresult PLUGIN_API restartComponent(int32) override { return kResultOk; }
+                } recorder;
+                recorder.targets = {idsByName[14], distortionParamIds[4]};
+                StratumProcessor preparedPatch(true);
+                require(preparedPatch.patch.assign(0, "ampEnv.attack", .2f, .8f)
+                        && preparedPatch.patch.assign(0, "fx.distortion.crushRate", .8f, .2f), "Could not create macro fixture");
+                juce::MemoryBlock saved;
+                preparedPatch.getStateInformation(saved);
+                StateStream stream(saved);
+                require(component->setState(&stream) == kResultOk, "Compiled Precision macro fixture state failed to restore");
+                juce::Component macroHost;
+                macroHost.addToDesktop(juce::ComponentPeer::windowIsTemporary);
+                macroHost.setBounds(-20000, -20000, 1120, 740);
+                macroHost.setVisible(true);
+                std::unique_ptr<IPlugView, decltype(release)> macroView(controller->createView(ViewType::kEditor), release);
+                require(macroView != nullptr && macroView->attached(macroHost.getWindowHandle(), kPlatformTypeHWND) == kResultOk,
+                        "Compiled macro editor did not attach");
+                require(controller->setComponentHandler(&recorder) == kResultOk, "Compiled macro host handler rejected");
+                try
+                {
+                    setCompiledCharacterMacro(macroHost.getWindowHandle(), 63);
+                }
+                catch (...)
+                {
+                    controller->setComponentHandler(nullptr);
+                    macroView->removed();
+                    throw;
+                }
+                controller->setComponentHandler(nullptr);
+                require(macroView->removed() == kResultOk, "Compiled macro editor did not detach");
+                for (size_t i = 0; i < recorder.targets.size(); ++i)
+                    require(recorder.begins[i] == 1 && recorder.ends[i] == 1 && recorder.changes[i] > 0,
+                            "Compiled macro gesture notification was missing or unbalanced");
+                require(std::abs(recorder.values[0] - .578) < .02 && std::abs(recorder.values[1] - .422) < .02,
+                        "Compiled macro native or inverted parked target value changed");
+                std::cout << "PASS: compiled Character macro balanced gestures, active and inverted parked targets\n";
+            }
+        }
+        if (savedPatch != nullptr && !captureInitialState)
         {
             StateStream stream;
             require(component->getState(&stream) == kResultOk && stream.bytes.getSize() > 0, "Could not export v0.6.4 plug-in state");
@@ -728,6 +1146,10 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
 int main(int argc, char* argv[])
 {
     juce::ScopedJuceInitialiser_GUI initialiseJuce;
+    if (argc == 2 && juce::String(argv[1]) == "--stress-distortion")
+        return stressDistortionQualification();
+    if (argc == 3 && juce::String(argv[1]) == "--render-distortion")
+        return renderDistortionQualification(juce::File(argv[2]));
     try
     {
         if (argc == 3 && juce::String(argv[1]) == "--render-editor")
@@ -743,6 +1165,7 @@ int main(int argc, char* argv[])
         if (argc == 2 && juce::String(argv[1]) == "--test-layers")
         {
             testVoiceLayers();
+        testDistortionQualification();
             return 0;
         }
         if (argc == 2 && juce::String(argv[1]) == "--layer-heap")
@@ -804,7 +1227,112 @@ int main(int argc, char* argv[])
                 }
             return 0;
         }
-        const bool compareV070 = argc == 4 && juce::String(argv[3]) == "--baseline-v070";
+        if (argc == 5 && (juce::String(argv[1]) == "--architecture-bench" || juce::String(argv[1]) == "--precision-bench"))
+        {
+            const int mode = std::stoi(argv[3]);
+            const auto scope = juce::String(argv[4]);
+            const bool serial = scope == "serial";
+            variableBlocks = scope == "variable";
+            recordMemory = scope == "memory";
+            exerciseAutomation = scope == "audio-script" || variableBlocks || recordMemory;
+            delayAlignedNoise = scope == "noise-dry";
+            noiseStartShift = juce::String(argv[1]) == "--precision-bench" ? 49 : 0;
+            fingerprintAudio = scope == "audio-script" || scope == "audio" || recordMemory || delayAlignedNoise;
+            std::vector<CompiledTiming> timings;
+            if (variableBlocks) timings = {{48000,32,{}}, {48000,64,{}}, {48000,97,{}}, {48000,256,{}}};
+            else if (recordMemory || scope == "representative") timings = {{48000,64,{}}};
+            else if (!serial) timings = {{44100,256,{}}, {48000,64,{}}, {48000,256,{}},
+                                   {96000,64,{}}, {192000,32,{}}};
+            std::vector<float> dry, wet;
+            testVst3(argv[2], false, dry, wet, true, 3, nullptr, true, nullptr, nullptr,
+                     false, true, &timings, nullptr,
+                     mode != 1 && !(mode == 11 && juce::String(argv[1]) == "--architecture-bench"),
+                     mode, juce::String(argv[1]) == "--precision-bench" ? 49u : 0u);
+            for (auto& row : timings)
+            {
+                auto& t = row.microseconds;
+                std::sort(t.begin(), t.end());
+                const auto n = t.size();
+                const auto misses = t.end() - std::upper_bound(t.begin(), t.end(), row.size * 1e6 / row.rate);
+                std::cout << "single," << row.rate << ',' << row.size << ',' << mode << ','
+                          << t[n/2] << ',' << t[n*95/100] << ',' << t[n*99/100] << ','
+                          << t.back() << ',' << misses << ',' << n << '\n';
+            }
+            return 0;
+        }
+        if (argc == 4 && juce::String(argv[3]) == "--profile-v080-serial")
+        {
+            std::cout << "scope,rate,samples,mode,median_us,p95_us,p99_us,max_us,misses,callbacks\n";
+            for(int mode:{1,2,3,4,5})
+            {
+                std::vector<CompiledTiming> noIndividual;
+                std::vector<float> dry, wet;
+                testVst3(argv[mode==1 ? 2 : 1],false,dry,wet,true,3,nullptr,true,nullptr,nullptr,
+                         false,true,&noIndividual,nullptr,mode!=1,mode);
+            }
+            return 0;
+        }
+        if (argc == 4 && (juce::String(argv[3]) == "--profile-v080" || juce::String(argv[3]) == "--profile-v080-repeat"))
+        {
+            const bool repeat = juce::String(argv[3]) == "--profile-v080-repeat";
+            std::cout << "suite,rate,samples,mode,median_us,p95_us,p99_us,max_us,misses,callbacks\n";
+            const auto sequence = repeat ? std::vector<int>{1, 2, 1, 2, 1, 2, 3, 4, 5}
+                                         : std::vector<int>{1, 2, 3, 4, 5};
+            for (int mode : sequence)
+            {
+                std::vector<CompiledTiming> timings;
+                if (repeat)
+                    timings.push_back({192000, 32, {}});
+                else
+                    for (double rate : {44100.,48000.,96000.,192000.})
+                        for (int size : {32,64,97,256}) timings.push_back({rate,size,{}});
+                std::vector<float> dry,wet;
+                testVst3(argv[mode==1 ? 2 : 1],false,dry,wet,true,3,nullptr,true,nullptr,nullptr,
+                         false,true,&timings,nullptr,mode!=1,mode);
+                for (auto& row : timings)
+                {
+                    auto& t=row.microseconds;
+                    std::sort(t.begin(),t.end());
+                    auto n=t.size();
+                    auto misses=t.end()-std::upper_bound(t.begin(),t.end(),row.size*1e6/row.rate);
+                    std::cout<<"distortion,"<<row.rate<<','<<row.size<<','<<mode<<','<<t[n/2]<<','
+                             <<t[n*95/100]<<','<<t[n*99/100]<<','<<t.back()<<','<<misses<<','<<n<<'\n';
+                }
+            }
+            return 0;
+        }
+        if (argc == 4 && juce::String(argv[1]) == "--compare-precision")
+        {
+            std::vector<float> dry, wet, baseline, baselineWet;
+            std::vector<double> newRecords, oldRecords;
+            juce::MemoryBlock originalState;
+            const auto oldIds = testVst3(argv[3], false, baseline, baselineWet, false, 0, &oldRecords,
+                                      true, &originalState, nullptr, true, true, nullptr, nullptr, false, 0, 0, true);
+            const auto newIds = testVst3(argv[2], false, dry, wet, false, 0, &newRecords,
+                                      true, nullptr, &originalState, true, true, nullptr, nullptr, true, 0, 49);
+            require(oldIds == newIds && oldRecords == newRecords, "Precision changed accepted VST3 records");
+            constexpr size_t block = 3072;
+            require(dry.size() == baseline.size() && dry.size() % (2 * block) == 0, "Precision dry render sizes differ");
+            const auto frames = dry.size() / 2;
+            const auto sample = [&](const auto& samples, size_t frame, size_t ch)
+            {
+                return samples[(frame/block) * 2 * block + ch * block + frame%block];
+            };
+            for (size_t i = 0; i < frames; ++i)
+                for (size_t ch = 0; ch < 2; ++ch)
+                    require(sample(dry,i,ch) == (i < 49 ? 0.0f : sample(baseline,i-49,ch)), "Precision compiled dry changed beyond the 49-sample delay");
+            for (int source = 1; source <= 5; ++source)
+            {
+                std::vector<float> attached, attachedWet;
+                testVst3(argv[2], false, attached, attachedWet, true, source, nullptr, true,
+                         nullptr, &originalState, false, true, nullptr, nullptr, true, 0, 49);
+                require(attached == dry, "Precision monitor selection changed compiled dry audio");
+            }
+            std::cout << "PASS: 98 accepted records, old state, exact delay-aligned compiled dry and five monitor selections\n";
+            return 0;
+        }
+        const bool compareV071 = argc == 4 && juce::String(argv[3]) == "--baseline-v071";
+        const bool compareV070 = compareV071 || (argc == 4 && juce::String(argv[3]) == "--baseline-v070");
         require(argc == 2 || argc == 3 || compareV070, "Expected the VST3 binary path and optional STRATUM v0.6.1 baseline");
         testOscillators();
         std::cout << "PASS: waveform shapes, alias reduction, tuning and automation smoothing\n";
@@ -823,23 +1351,29 @@ int main(int argc, char* argv[])
         testExpandedWaveforms();
         testExpandedEditor();
         testVoiceLayers();
+        testDistortionQualification();
+        if (argc == 2)
+        {
+            testPrecision();
+            testDistortionQualification(true);
+        }
         std::vector<float> currentAudio, currentWet;
         std::vector<double> currentCompatibility, baselineCompatibility;
         std::vector<float> shapes, baselineShapes;
         const auto legacyIds = testVst3(argv[1], false, currentAudio, currentWet, false, 0, &currentCompatibility,
-                                       true, nullptr, nullptr, compareV070, true, nullptr, compareV070 ? &shapes : nullptr);
-        std::cout << "PASS: compiled VST3 MIDI inputs, 81 preserved controls and 17 appended controls\n";
+                                       true, nullptr, nullptr, compareV070, true, nullptr, compareV070 ? &shapes : nullptr, true, 0, argc == 2 ? 49u : 0u, false, argc == 2);
+        std::cout << "PASS: compiled VST3 MIDI inputs, 98 legacy controls and seven provisional controls\n";
         if (argc >= 3)
         {
             juce::MemoryBlock acceptedPatch;
             std::vector<float> legacyAudio, legacyWet;
-            require(legacyIds == testVst3(argv[2], juce::File(argv[2]).getFileNameWithoutExtension() != "Oscira", legacyAudio, legacyWet, false, 0, &baselineCompatibility, compareV070, &acceptedPatch, nullptr, compareV070, false, nullptr, compareV070 ? &baselineShapes : nullptr), "A legacy VST3 automation ID changed");
+            require(legacyIds == testVst3(argv[2], juce::File(argv[2]).getFileNameWithoutExtension() != "Oscira", legacyAudio, legacyWet, false, 0, &baselineCompatibility, compareV070, &acceptedPatch, nullptr, compareV070, compareV071, nullptr, compareV070 ? &baselineShapes : nullptr, false), "A legacy VST3 automation ID changed");
             if (compareV070)
             {
                 require(shapes.size() == baselineShapes.size() && !shapes.empty()
                         && std::memcmp(shapes.data(), baselineShapes.data(), shapes.size() * sizeof(float)) == 0,
                         "A compiled legacy waveform or shape render changed");
-                std::cout << "PASS: all seven compiled waveform renders, shaping and PWM match v0.7.0 sample for sample\n";
+                std::cout << "PASS: all seven compiled waveform renders, shaping and PWM match the accepted baseline sample for sample\n";
             }
             require(currentCompatibility == baselineCompatibility, "A compiled legacy parameter record or conversion changed");
             require(currentAudio.size() == legacyAudio.size()
@@ -865,15 +1399,15 @@ int main(int argc, char* argv[])
                 std::cout << "PASS: compiled monitor source " << source << " exact baseline audio\n";
             }
             std::vector<float> baselineRestored, baselineRestoredWet, candidateRestored, candidateRestoredWet;
-            testVst3(argv[2], false, baselineRestored, baselineRestoredWet, false, 0, nullptr, compareV070, nullptr, &acceptedPatch, false, false);
+            testVst3(argv[2], false, baselineRestored, baselineRestoredWet, false, 0, nullptr, compareV070, nullptr, &acceptedPatch, false, compareV071, nullptr, nullptr, false);
             testVst3(argv[1], false, candidateRestored, candidateRestoredWet, false, 0, nullptr, true, nullptr, &acceptedPatch);
             require(candidateRestored.size() == baselineRestored.size() && candidateRestoredWet.size() == baselineRestoredWet.size()
                     && std::memcmp(candidateRestored.data(), baselineRestored.data(), baselineRestored.size() * sizeof(float)) == 0
                     && std::memcmp(candidateRestoredWet.data(), baselineRestoredWet.data(), baselineRestoredWet.size() * sizeof(float)) == 0,
                     "Migrated accepted v0.6.4 VST3 patch did not render identically");
-            std::cout << "PASS: actual " << (compareV070 ? "v0.7.0" : "v0.6.4")
+            std::cout << "PASS: actual " << (compareV071 ? "v0.7.1" : compareV070 ? "v0.7.0" : "v0.6.4")
                       << " VST3 state restores and renders bit-identically in the candidate\n";
-            std::cout << "PASS: " << (compareV070 ? 81 : 69)
+            std::cout << "PASS: " << (compareV071 ? 98 : compareV070 ? 81 : 69)
                       << " compiled parameter records and sampled normalised conversions match the baseline\n";
         }
     }

@@ -42,6 +42,10 @@ constexpr const char* routeIds[ModulationSettings::routeCount][Parameters::route
     { "route3.source", "route3.destination", "route3.amount" },
     { "route4.source", "route4.destination", "route4.amount" }
 };
+constexpr const char* distortionIds[] {
+    "fx.distortion.algorithm", "fx.distortion.crushBits", "fx.distortion.crushRate",
+    "fx.distortion.preHpEnabled", "fx.distortion.preHpHz", "fx.distortion.postLpEnabled", "fx.distortion.postLpHz"
+};
 constexpr const char* effectIds[Parameters::effectControlCount] {
     "fx.distortion.enabled", "fx.distortion.drive", "fx.distortion.tone", "fx.distortion.mix", "fx.distortion.output",
     "fx.chorus.enabled", "fx.chorus.rate", "fx.chorus.depth", "fx.chorus.width", "fx.chorus.mix",
@@ -69,6 +73,8 @@ Parameters::Parameters(juce::AudioProcessor& processor)
     cache(lfoValues, lfoIds);
     cache(routeValues, routeIds);
     cache(expandedValues, expandedIds);
+    for (size_t i = 0; i < distortionValues.size(); ++i)
+        distortionValues[i] = state.getRawParameterValue(distortionIds[i]);
     cache(unisonValues, unisonIds);
     for (size_t i = 0; i < layerValues.size(); ++i)
         layerValues[i] = state.getRawParameterValue(layerIds[i]);
@@ -103,6 +109,8 @@ const char* Parameters::id(size_t route, RouteControl control) noexcept
     return routeIds[route][control];
 }
 
+const char* Parameters::id(DistortionControl c) noexcept { return distortionIds[c]; }
+
 const char* Parameters::id(EffectControl control) noexcept
 {
     return effectIds[control];
@@ -116,6 +124,14 @@ EffectsSettings Parameters::readEffects() const noexcept
     EffectsSettings result;
     result.distortion = { enabled(distortionEnabled), raw(distortionDrive), percent(distortionTone),
                           percent(distortionMix), raw(distortionOutput) };
+    const auto distortion = [&](DistortionControl c) { return distortionValues[c]->load(std::memory_order_relaxed); };
+    result.distortion.bitcrush = distortion(algorithm) != 0;
+    result.distortion.bits = static_cast<int>(distortion(crushBits));
+    result.distortion.crushRate = distortion(crushRate);
+    result.distortion.preHp = distortion(preHpEnabled) != 0;
+    result.distortion.preHz = distortion(preHpHz);
+    result.distortion.postLp = distortion(postLpEnabled) != 0;
+    result.distortion.postHz = distortion(postLpHz);
     result.chorus = { enabled(chorusEnabled), raw(chorusRate), raw(chorusDepth),
                       percent(chorusWidth), percent(chorusMix) };
     result.delay = { enabled(delayEnabled), raw(delayTime), percent(delayFeedback), enabled(delayMode),
@@ -163,6 +179,8 @@ void Parameters::restore(juce::ValueTree restored)
         for (const auto* parameterId : oscillator)
             addDefault(parameterId);
     for (const auto* parameterId : layerIds)
+        addDefault(parameterId);
+    for (const auto* parameterId : distortionIds)
         addDefault(parameterId);
     state.replaceState(restored);
 }
@@ -419,5 +437,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout Parameters::createLayout()
                juce::StringArray {"White", "Pink"}, 0));
     layerValue({id(noiseLevel), 6}, "Noise Level", 100, 0, "%");
 
+    const auto distortionID = [](DistortionControl c) { return juce::ParameterID {id(c), 7}; };
+    layout.add(std::make_unique<juce::AudioParameterChoice>(distortionID(algorithm), "Distortion Algorithm",
+               juce::StringArray {"Soft Clip", "Bitcrush"}, 0),
+               std::make_unique<DiscreteParameter>(distortionID(crushBits), "Crush Bit Depth", 2, 16, 8),
+               std::make_unique<juce::AudioParameterChoice>(distortionID(preHpEnabled), "Distortion Pre High-pass Enable", juce::StringArray {"Off", "On"}, 0),
+               std::make_unique<juce::AudioParameterChoice>(distortionID(postLpEnabled), "Distortion Post Low-pass Enable", juce::StringArray {"Off", "On"}, 0));
+    const auto cutoff = [&](DistortionControl c, const char* label, float low, float high, float initial)
+    {
+        juce::NormalisableRange<float> range {low, high, 0.1f};
+        range.setSkewForCentre(std::sqrt(low * high));
+        layout.add(std::make_unique<juce::AudioParameterFloat>(distortionID(c), label, range, initial,
+                   juce::AudioParameterFloatAttributes().withLabel("Hz")));
+    };
+    cutoff(crushRate, "Crush Rate", 500, 48000, 12000);
+    cutoff(preHpHz, "Distortion Pre High-pass Cutoff", 20, 2000, 80);
+    cutoff(postLpHz, "Distortion Post Low-pass Cutoff", 500, 20000, 12000);
     return layout;
 }

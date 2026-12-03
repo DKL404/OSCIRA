@@ -417,6 +417,7 @@ struct StratumEditor::Content final : private juce::MultiTimer
             item->sendLookAndFeelChange();
         }
         if (page == Page::synthesis) synthesis.setPreviewSampleRate(synth.getPreviewSampleRate());
+        if (page == Page::effects) effects.setPreviewSampleRate(synth.getPreviewSampleRate());
         synthTab.setToggleState(page == Page::synthesis, juce::dontSendNotification);
         modTab.setToggleState(page == Page::modulation, juce::dontSendNotification);
         fxTab.setToggleState(page == Page::effects, juce::dontSendNotification);
@@ -475,9 +476,20 @@ struct StratumEditor::Content final : private juce::MultiTimer
         if (logo != nullptr)
             logo->drawWithin(g, { 24.0f, 14.0f, 34.0f, 34.0f }, juce::RectanglePlacement::centred, 1.0f);
         juce::GlyphArrangement wordmark;
-        wordmark.addLineOfText(font(24.0f, false, true).withExtraKerningFactor(0.18f), "OSCIRA", 65.0f, 41.0f);
+        const bool precision = synth.getLatencySamples() == EffectsRack::precisionLatency;
+        if (precision)
+            wordmark.addLineOfText(font(17.0f, false, true).withExtraKerningFactor(0.06f), "OSCIRA Precision", 65.0f, 29.0f);
+        else
+            wordmark.addLineOfText(font(24.0f, false, true).withExtraKerningFactor(0.18f), "OSCIRA", 65.0f, 41.0f);
         g.setColour(platinum);
         wordmark.draw(g);
+        const auto rate = synth.getPreviewSampleRate();
+        const auto latency = juce::String(EffectsRack::precisionLatency) + " samples"
+            + (rate > 0 ? " / " + juce::String(1000.0 * EffectsRack::precisionLatency / rate, 2) + " ms" : juce::String());
+        g.setColour(steel);
+        g.setFont(font(10.0f, true));
+        if (precision)
+            g.drawText("EXPERIMENTAL   " + latency, 65, 35, 245, 17, juce::Justification::centredLeft);
         g.setColour(titanium);
         g.drawHorizontalLine(59, 24, static_cast<float>(canvas.getWidth() - 24));
         g.drawHorizontalLine(98, 24, static_cast<float>(canvas.getWidth() - 24));
@@ -528,11 +540,13 @@ private:
     void timerCallback(int timer) override
     {
         updateVisibility();
-        if (timer == patchTimer) { refresh(); return; }
+        if (timer == patchTimer) { refresh(); canvas.repaint(65, 35, 245, 17); return; }
         if (!monitoring) return;
         const auto now = juce::Time::getMillisecondCounterHiRes();
         const auto elapsed = (now - lastTick) / 1000.0;
         finalMeter.drain(synth.finalOutputMeter(), elapsed);
+        if (page == Page::effects)
+            effects.setPreviewSampleRate(synth.getPreviewSampleRate());
         if (page == Page::live)
         {
             live.setAvailable(synth.analysisCapture().available());

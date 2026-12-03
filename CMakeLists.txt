@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(OSCIRA VERSION 0.7.1 LANGUAGES C CXX)
+project(OSCIRA VERSION 0.8.0 LANGUAGES C CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Oscira requires a Windows x64 toolchain.")
@@ -17,10 +17,10 @@ FetchContent_MakeAvailable(JUCE)
 
 juce_add_plugin(STRATUM
     COMPANY_NAME Oscira
-    BUNDLE_ID com.stratum.synth
+    BUNDLE_ID com.oscira.precision.experimental
     PLUGIN_MANUFACTURER_CODE Strm
-    PLUGIN_CODE St01
-    PRODUCT_NAME Oscira
+    PLUGIN_CODE Pr01
+    PRODUCT_NAME "OSCIRA Precision"
     FORMATS VST3
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
@@ -86,7 +86,7 @@ target_link_libraries(STRATUM PRIVATE
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(STRATUM_EngineTests Tests/EngineTests.cpp Tests/VoiceTests.cpp Tests/ModulationTests.cpp Tests/EffectsTests.cpp Tests/EditorTests.cpp Tests/AnalysisTests.cpp Tests/AnalysisPrototype.cpp Tests/LiveEditorTests.cpp Tests/TelemetryTests.cpp Tests/AdvancedMonitorTests.cpp Tests/NativeMonitorSelection.cpp Tests/ExpandedWaveTests.cpp Tests/VoiceLayerTests.cpp)
+    add_executable(STRATUM_EngineTests Tests/EngineTests.cpp Tests/VoiceTests.cpp Tests/ModulationTests.cpp Tests/EffectsTests.cpp Tests/EditorTests.cpp Tests/AnalysisTests.cpp Tests/AnalysisPrototype.cpp Tests/LiveEditorTests.cpp Tests/TelemetryTests.cpp Tests/AdvancedMonitorTests.cpp Tests/NativeMonitorSelection.cpp Tests/ExpandedWaveTests.cpp Tests/VoiceLayerTests.cpp Tests/DistortionQualificationTests.cpp Tests/PrecisionTests.cpp)
     target_compile_features(STRATUM_EngineTests PRIVATE cxx_std_17)
     target_include_directories(STRATUM_EngineTests PRIVATE Source $<TARGET_PROPERTY:STRATUM,INCLUDE_DIRECTORIES>)
     target_compile_definitions(STRATUM_EngineTests PRIVATE $<TARGET_PROPERTY:STRATUM,COMPILE_DEFINITIONS>)

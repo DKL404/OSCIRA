@@ -260,7 +260,7 @@ PresetLibrary::PresetLibrary(juce::File location) : directory(std::move(location
 juce::File PresetLibrary::defaultLocation()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("STRATUM").getChildFile("Presets");
+        .getChildFile("OSCIRA Precision Experimental").getChildFile("Presets");
 }
 
 juce::ValueTree PresetLibrary::read(const juce::File& file)

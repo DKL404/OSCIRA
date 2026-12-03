@@ -107,3 +107,44 @@ void selectCompiledMonitorSource(void* window, int choice)
     driver.join();
     if (failure) std::rethrow_exception(failure);
 }
+
+void setCompiledCharacterMacro(void* window, double position)
+{
+    std::atomic<bool> done {false};
+    std::exception_ptr failure;
+    std::thread driver([&]
+    {
+        try
+        {
+            checked(CoInitializeEx(nullptr, COINIT_MULTITHREADED), "Could not initialise macro accessibility");
+            struct Shutdown { ~Shutdown() { CoUninitialize(); } } scope;
+            ComPtr<IUIAutomation> automation;
+            checked(CoCreateInstance(__uuidof(CUIAutomation), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation)),
+                    "Macro accessibility is unavailable");
+            ComPtr<IUIAutomationElement> root;
+            checked(automation->ElementFromHandle(static_cast<HWND>(window), &root), "Could not open macro accessibility tree");
+            auto knob = findNamed(*automation.Get(), *root.Get(), L"Character");
+            if (!knob) throw std::runtime_error("Compiled Character macro was absent from the accessibility tree");
+            ComPtr<IUIAutomationRangeValuePattern> range;
+            checked(knob->GetCurrentPatternAs(UIA_RangeValuePatternId, IID_PPV_ARGS(&range)),
+                    "Compiled Character macro was not adjustable");
+            checked(range->SetValue(position), "Could not move compiled Character macro");
+        }
+        catch (...) { failure = std::current_exception(); }
+        done.store(true, std::memory_order_release);
+    });
+    const auto pump = []
+    {
+        MSG message {};
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
+        {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    };
+    while (!done.load(std::memory_order_acquire)) pump();
+    driver.join();
+    for (int i = 0; i < 50; ++i) pump();
+    if (failure) std::rethrow_exception(failure);
+}

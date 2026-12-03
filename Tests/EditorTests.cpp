@@ -97,7 +97,7 @@ void checkBindings(StratumEditor& editor, StratumProcessor& synth)
             param->setValueNotifyingHost(original);
         });
     }
-    require(ids.size() == 86, "Editor ordinary attachment count changed");
+    require(ids.size() == 93, "Editor ordinary attachment count changed");
 }
 
 void checkMacroAndPreset(const juce::File& directory)
@@ -436,7 +436,7 @@ void testProductionEditor()
     }
     StratumEditor reopened(synth, directory);
     require(reopened.getWidth() == 1120 && reopened.getHeight() == 740, "Editor reopen failed");
-    std::cout << "PASS: 86 ordinary two-way attachments and gestures; macro and preset operations; v0.5 state migration; filter response, fitted canvas, scaled numeric entry and audio-identical lifecycle\n";
+    std::cout << "PASS: 93 ordinary two-way attachments and gestures; macro and preset operations; v0.5 state migration; filter response, fitted canvas, scaled numeric entry and audio-identical lifecycle\n";
 }
 
 int renderProductionEditor(const juce::File& directory)

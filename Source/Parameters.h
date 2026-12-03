@@ -29,6 +29,9 @@ public:
     enum LfoControl : size_t { lfoWave, lfoRate, lfoDepth, lfoPhase, lfoSync, lfoDivision, lfoControlCount };
     enum RouteControl : size_t { routeSource, routeDestination, routeAmount, routeControlCount };
 
+    enum DistortionControl : size_t { algorithm, crushBits, crushRate, preHpEnabled, preHpHz,
+                                     postLpEnabled, postLpHz, distortionControlCount };
+    static const char* id(DistortionControl) noexcept;
     enum EffectControl : size_t
     {
         distortionEnabled, distortionDrive, distortionTone, distortionMix, distortionOutput,
@@ -71,6 +74,7 @@ private:
     std::array<std::array<const std::atomic<float>*, unisonControlCount>, oscillatorCount> unisonValues {};
     std::array<const std::atomic<float>*, layerControlCount> layerValues {};
     std::array<const std::atomic<float>*, voiceControlCount> voiceValues {};
+    std::array<const std::atomic<float>*, distortionControlCount> distortionValues {};
     std::array<const std::atomic<float>*, effectControlCount> effectValues {};
     std::array<std::array<const std::atomic<float>*, lfoControlCount>, ModulationSettings::lfoCount> lfoValues {};
     std::array<std::array<const std::atomic<float>*, routeControlCount>, ModulationSettings::routeCount> routeValues {};

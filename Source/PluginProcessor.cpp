@@ -3,10 +3,11 @@
 
 #include <cmath>
 
-StratumProcessor::StratumProcessor()
+StratumProcessor::StratumProcessor(bool precision)
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      parameters(*this)
+      parameters(*this), precisionContract(precision), effects(precision)
 {
+    setLatencySamples(precision ? EffectsRack::precisionLatency : 0);
     ExpandedWaveRenderer::prepare();
     const auto seed = static_cast<std::uint64_t>(juce::Random::getSystemRandom().nextInt64());
     for (size_t i = 0; i < voices.size(); ++i)
@@ -24,6 +25,7 @@ StratumProcessor::StratumProcessor()
 
 void StratumProcessor::prepareToPlay(double sampleRate, int)
 {
+    bypassed = false;
     previewSampleRate.store(sampleRate, std::memory_order_relaxed);
     capture->resetStream(sampleRate);
     finalMeter.reset(sampleRate);
@@ -59,6 +61,26 @@ bool StratumProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
 }
 
 void StratumProcessor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi)
+{
+    bypassed = false;
+    renderBlock(audio, midi, false);
+}
+
+void StratumProcessor::processBlockBypassed(juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi)
+{
+    if (!precisionContract)
+    {
+        juce::AudioProcessor::processBlockBypassed(audio, midi);
+        return;
+    }
+    if (!bypassed)
+        synthesiser.allNotesOff(0, true);
+    bypassed = true;
+    midi.clear();
+    renderBlock(audio, midi, true);
+}
+
+void StratumProcessor::renderBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi, bool hostMuted)
 {
     juce::ScopedNoDenormals noDenormals;
     audio.clear();
@@ -125,6 +147,7 @@ void StratumProcessor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiB
         }
     }
 
+    if (hostMuted) audio.clear();
     if (tap == oscira::MonitorSource::finalOutput) captureBus();
     if (finalMeter.requested() && audio.getNumChannels() > 0)
         finalMeter.capture(audio.getReadPointer(0), audio.getNumChannels() > 1 ? audio.getReadPointer(1) : nullptr,
@@ -155,5 +178,5 @@ void StratumProcessor::setStateInformation(const void* data, int size)
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-    return new StratumProcessor();
+    return new StratumProcessor(true);
 }

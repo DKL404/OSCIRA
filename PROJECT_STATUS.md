@@ -1,6 +1,26 @@
 # OSCIRA project status
 
+## OSCIRA Precision experimental host validation
+
+- Separate branch experiment/precision-fixed-latency and separate experimental instrument ID Pr01. Accepted release remains OSCIRA v0.7.1. Precision reports a fixed 49 samples at 44.1, 48, 96 and 192 kHz. Distortion bypass and zero Mix align to the same timeline.
+- Windows x64 Release host-validation bundle is under C:/Development/OSCIRA/build-precision/host-validation. Its four files were matched to the unseeded build and recorded in SHA256.txt. Both experimental VST3 class IDs differ from OSCIRA. Release and MSVC ASan gates passed. FL Studio testing is pending.
+- Seven compiled transition fixtures passed between -79.50 and -80.05 dBFS. The actual old dry patch render and fixed-seed noise traces matched after a 49-sample shift. Legacy parameter records, compiled macro gestures, five monitor sources, state restoration, and the JUCE bypass callback were exercised.
+- The controlled Classic representative CPU rerun passed. Precision passed the measured p95 gates, with some individual misses at 192 kHz / 32 samples. Optional filters remain provisional and wider dynamic response and retirement measurements remain open. All five historical rollback manifests matched without changes.
+
 Versions v0.1 through v0.6.1 were developed under the STRATUM name.
+
+## v0.8.0 - Targeted integration refinement
+
+- Local qualification only. Both active paths now peak at sample 49 at 48 kHz. The full-wet switch measured -79.38 dBFS Soft Clip to Bitcrush and -79.34 dBFS in reverse, passing the -60 dBFS gate on this fixture.
+- Bypass and zero-mix still cross the immediate/delayed boundary. Fixed-timeline residuals were -30.44 dBFS entering and -27.96 dBFS leaving, with two near-full-level impulse arrivals during entry for one tested offset. Hold production and retain v0.7.1. No host latency or public parameter changes are approved.
+- Three alternating 192 kHz/32-sample runs reproduced a 17.1-18.1% legacy p95 regression despite passing the absolute CPU gate in those runs. The cause was not isolated. Three serial instances at 44.1 kHz/256 samples recorded no callback or group misses.`n- Independent Bitcrush and fixed-setting stereo pre/post filter references passed at all four sample rates. Remaining gates include full filter transitions and performance isolation, controlled noise parity, compiled macro cases and comprehensive memory measurement.
+
+## v0.8.0 - Integrated distortion qualification
+
+- Local qualification includes Legacy Soft Clip, provisional Bitcrush, and optional wet-path filters. No release candidate or parameter freeze has been approved.
+- Switching between Soft Clip and Bitcrush failed the alignment gate at 48 kHz. The local paths differ by 49 samples and the transition residual reached approximately -28 dBFS against a -60 dBFS limit. Compiled VST3 host latency stayed at zero.
+- Matched native Windows x64 timing also failed the legacy p95 gate (90.8 versus 76.0 microseconds at 192 kHz/32 samples). The three-instance 44.1 kHz/256-sample fixture had zero deadline misses across all five modes. The active Bitcrush timing modes stayed within their p95 budgets on the fixed-block matrix.
+- Keep the low-wet Legacy Soft Clip phase interaction and a compatibility-preserving rack timing policy on the v0.9.1 backlog. Retain the accepted v0.7.1 signal path and project behaviour pending review.
 
 ## v0.7.2 — Experimental synthesis research closed
 

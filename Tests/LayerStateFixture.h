@@ -7,7 +7,9 @@ inline void removeV071Parameters(juce::ValueTree& state)
     for (int i = state.getNumChildren(); --i >= 0;)
     {
         const auto id = state.getChild(i).getProperty("id").toString();
-        if (id.contains(".unison") || id.startsWith("sub.") || id.startsWith("noise."))
+        if (id.contains(".unison") || id.startsWith("sub.") || id.startsWith("noise.")
+            || id.startsWith("fx.distortion.crush") || id.startsWith("fx.distortion.preHp")
+            || id.startsWith("fx.distortion.postLp") || id == "fx.distortion.algorithm")
             state.removeChild(i, nullptr);
     }
 }
