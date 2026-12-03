@@ -661,7 +661,7 @@ std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChang
 }
 
 std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool legacy, std::vector<float>& rendered, std::vector<float>& wet, bool showEditor = false, int monitorSource = 0,
-    std::vector<double>* compatibility = nullptr, bool expandedCandidate = true, juce::MemoryBlock* savedPatch = nullptr, const juce::MemoryBlock* migratedPatch = nullptr, bool includeExpandedRecords = false, bool includesLayers = true, std::vector<CompiledTiming>* timings = nullptr, std::vector<float>* shaped = nullptr, bool includesDistortion = true, int profileMode = 0, unsigned expectedLatency = 0, bool captureInitialState = false, bool precisionTransitions = false)
+    std::vector<double>* compatibility = nullptr, bool expandedCandidate = true, juce::MemoryBlock* savedPatch = nullptr, const juce::MemoryBlock* migratedPatch = nullptr, bool includeExpandedRecords = false, bool includesLayers = true, std::vector<CompiledTiming>* timings = nullptr, std::vector<float>* shaped = nullptr, bool includesDistortion = true, int profileMode = 0, unsigned expectedLatency = 0, bool captureInitialState = false, bool precisionTransitions = false, bool dumpParameterRecords = false)
 {
     using namespace Steinberg;
     using namespace Steinberg::Vst;
@@ -721,6 +721,30 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
         std::unique_ptr<IConnectionPoint, decltype(release)> controllerConnection(rawControllerConnection, release);
         require(controllerConnection->connect(componentConnection.get()) == kResultOk,
                 "Could not connect the VST3 controller");
+
+        if (dumpParameterRecords)
+        {
+            std::cout.precision(17);
+            int record = 0;
+            for (int32 index = 0; index < controller->getParameterCount(); ++index)
+            {
+                ParameterInfo info {};
+                require(controller->getParameterInfo(index, info) == kResultOk, "Cannot enumerate parameter record");
+                if ((info.flags & ParameterInfo::kIsBypass) != 0) continue;
+                const auto name = juce::String(juce::CharPointer_UTF16(reinterpret_cast<const juce::CharPointer_UTF16::CharType*>(info.title))).toStdString();
+                std::cout << "record," << record++ << ',' << info.id << ',' << name << ',' << info.stepCount
+                          << ',' << info.flags << ',' << info.defaultNormalizedValue;
+                for (double value : {0., .125, .25, .5, .75, .875, 1.})
+                {
+                    String128 label {};
+                    require(controller->getParamStringByValue(info.id, value, label) == kResultOk, "No native display conversion");
+                    const auto display = juce::String(juce::CharPointer_UTF16(reinterpret_cast<const juce::CharPointer_UTF16::CharType*>(label)));
+                    std::cout << ',' << controller->normalizedParamToPlain(info.id, value)
+                              << ",\"" << display.replace("\"", "\"\"").toStdString() << "\"";
+                }
+                std::cout << '\n';
+            }
+        }
 
         constexpr std::array<std::u16string_view, 69> names {
             u"Oscillator A Waveform", u"Oscillator A Octave", u"Oscillator A Semitone",
@@ -1299,6 +1323,15 @@ int main(int argc, char* argv[])
                              <<t[n*95/100]<<','<<t[n*99/100]<<','<<t.back()<<','<<misses<<','<<n<<'\n';
                 }
             }
+            return 0;
+        }
+        if (argc == 4 && juce::String(argv[1]) == "--dump-parameter-records")
+        {
+            const bool precision = juce::String(argv[3]) == "precision";
+            std::vector<float> dry, wet;
+            testVst3(argv[2], false, dry, wet, false, 0, nullptr,
+                     true, nullptr, nullptr, true, true, nullptr, nullptr, precision, 0,
+                     precision ? 49u : 0u, false, false, true);
             return 0;
         }
         if (argc == 4 && juce::String(argv[1]) == "--compare-precision")

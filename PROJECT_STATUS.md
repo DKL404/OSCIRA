@@ -1,5 +1,13 @@
 # OSCIRA project status
 
+## v0.8.0 — Owner-accepted Precision and release closure
+
+- The owner reported 39 of 39 FL Studio manual checks passed across installation and compatibility, performance, distortion, latency, automation and effects, recall and offline export, and CPU and stability. The owner confirmed Soft Clip works correctly following their diagnostic. The observation is closed. Numerical DAW measurements and separately enumerated outcomes were not provided.
+- The unchanged, unseeded experimental Windows x64 Release bundle is archived at Backups/v0.8.0-Precision-accepted/OSCIRA Precision.vst3. All four hashes match the host-validation manifest. Module SHA-256 D3CBEA4A6E63A1D567B7E6D3DEEA3B188CE247C53A01E869A1EC6947CF8E56DD. Source checkpoint 100844392dd2efb490a8b1a012fa161c36f3ca47 was captured after the build from the retained tree, with a whitespace-only test cleanup. Built with MSVC 19.52.37029, Windows SDK 10.0.28000.0 and JUCE 29396c22c93392d6738e021b83196283d6e4d850.
+- Precision retains its separate component/controller IDs ABCDEF019182FAEB5374726D50723031 and ABCDEF011234ABCD5374726D50723031, code Pr01, bundle ID com.oscira.precision.experimental, 49-sample latency and independent preset/favourites directory. All 98 original ordered instrument records match. The recommended v0.8.0 checkpoint has 105 instrument parameters. No DSP or tested-binary changes were required. Accepted production remains v0.7.1 with its original identity.
+- Both optional filters passed dynamic cutoff, phase, smoothing and retirement fixtures across two algorithms and four sample rates. Worst reference residuals were -90.59 dBFS pre-HP and -130.74 dBFS post-LP. Both retired paths re-entered exactly against independently started states after a cleared history. Incremental rack medians were near measurement resolution. Preserve prior extreme-buffer deadline misses and other open CPU/heap investigations for v0.9.1.
+- v0.8.1 EQ remains at design approval. Recommend six minimum-phase bands after Distortion and before Chorus. Preserve the fixed latency, final meter, all five Live choices and the disabled path. Multiband distortion and deferred synthesis procedures stay in the future backlog outside the v1.0 prerequisites.
+
 ## OSCIRA Precision experimental host validation
 
 - Separate branch experiment/precision-fixed-latency and separate experimental instrument ID Pr01. Accepted release remains OSCIRA v0.7.1. Precision reports a fixed 49 samples at 44.1, 48, 96 and 192 kHz. Distortion bypass and zero Mix align to the same timeline.
@@ -176,19 +184,21 @@ Existing LFO animations continue with no notes because the LFOs run globally and
 
 ### Proposed expanded roadmap
 
-These allocations are provisional and supersede earlier proposals where they overlap. Only v0.6.3 work is in scope for this branch.
+The allocations from v0.8.0 onward reflect the revised closure roadmap. v0.8.1 is in design review.
 
 - **v0.6.4, Advanced Signal Monitoring.** Reuse the analysis infrastructure for individual oscillator sources, pre-FX and post-FX monitoring, source selection and frequency-band guides.
 - **v0.7.0, Expanded Waveforms.** Investigate variable-width pulse, reverse saw, folded and rectified sine, additive organ-style and digital stepped waveforms, adjustable shaping and pulse-width modulation. Preserve legacy selections, IDs and sounds.
 - **v0.7.1, Unison and Oscillator Expansion.** Investigate configurable unison count, detune, spread, phase distribution, sub oscillator and white and pink noise. Prefer reusable unison to separate Super Saw and Super Square algorithms where practical. Assess stereo design, gain normalisation, CPU and polyphony.
 - **v0.7.2, Advanced Synthesis.** Independently assess FM, phase modulation, hard sync and ring modulation.
-- **v0.8.0, Advanced Distortion.** Product-owner priority. Retain soft clip and investigate tube and tape saturation, hard clipping, wavefolding and bitcrushing, with drive, tone, bias, mix and output, pre/post filtering, algorithm-appropriate visuals, oversampling and alias control.
+- **v0.8.0, Advanced Distortion.** Owner-accepted Precision checkpoint with Soft Clip, Bitcrush and both optional filters.
 - **v0.8.1, Interactive Parametric EQ.** Investigate six bands, frequency, gain and Q, multiple filter types, response nodes and a spectrum overlay.
-- **v0.8.2, Multiband Processing.** Investigate a three-band crossover, independent distortion, per-band drive, mix and gain, solo, mute and bypass, and phase and reconstruction accuracy.
+- **v0.8.2, Starter Factory Presets.** Ship an initial curated set of original patches with useful macro assignments.
 - **v0.8.3, Wavetable Synthesis.** Plan independently. Investigate built-in collections, band-limited playback, smooth interpolation, position modulation, 2D and 3D visuals and possible user imports or creation.
-- **v0.9.0, Factory Preset Library.** Schedule the comprehensive library after the major sound-engine expansions. A starter collection may be considered sooner. Retain read-only factory presets and Save As.
+- **v0.9.0, Complete Factory Library.** Expand the starter collection across musical categories. Retain read-only factory presets and Save As.
 - **v0.9.1, Optimisation and Refinement.** CPU and memory, capture metadata, multi-instance performance, advanced analysis, interface usability, stability, compatibility and commercial readiness.
 - **v1.0, Commercial Release.** Installer, distribution, documentation, licensing and trademark review, release QA and commercial packaging.
+
+Future backlog outside the v1.0 prerequisites includes multiband distortion and the deferred Tube, Tape, Hard Clip, Wavefold, Phase Modulation, Ring Modulation, True FM and Hard Sync investigations.
 
 ### v0.6.2 — Accepted and released
 

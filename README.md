@@ -2,6 +2,14 @@
 
 Oscira v0.7.1 is a Windows x64 VST3 synthesiser with two oscillators per voice and eight-note polyphony. Versions v0.1 through v0.6.1 were developed under the STRATUM name. The OSCIRA wordmark and original Phase Cut symbol debuted in v0.6.1.1. The product owner reported that all 44 manual FL Studio acceptance checks for v0.7.1 passed. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for release and verification details.
 
+## v0.8.0 Precision checkpoint
+
+The owner reported 39 of 39 manual FL Studio checks passed on the separate **OSCIRA Precision — Experimental** instrument. Soft Clip was subsequently confirmed working after the owner’s diagnostic. The archived Windows x64 Release bundle is under Backups/v0.8.0-Precision-accepted relative to the project root. Its complete SHA-256 manifest accompanies it. The accepted production instrument remains OSCIRA v0.7.1; use Precision only as an explicitly selected, separate instrument.
+
+Precision retains the 98 original parameter records and appends seven ordered distortion records for Algorithm, Crush Bit Depth, Pre High-pass Enable, Post Low-pass Enable, Crush Rate, Pre High-pass Cutoff and Post Low-pass Cutoff. Soft Clip and Bitcrush share a 49-sample timeline, including distortion bypass and zero mix. The pre high-pass (20–2,000 Hz, default 80 Hz) and post low-pass (500–20,000 Hz, default 12,000 Hz) default to disabled. Both passed the bounded dynamic qualification. The resulting closure recommendation is 105 parameters.
+
+Precision uses plug-in code Pr01 and its own VST3 class IDs and library at OSCIRA Precision Experimental/Presets in user application data. Classic uses St01, its original class IDs, and STRATUM/Presets. Preset exchange is explicit and projects keep the instrument identity they saved. Install or uninstall only the Precision bundle when testing the experimental instrument. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the archived source and artifact details.
+
 ## Synthesis
 
 - Oscillators A and B each offer **Sine, Sawtooth, Square, Triangle, Pulse, Folded Sine and Additive Organ**, with independent octave (-3 to +3), semitone (-12 to +12), fine tuning (-100 to +100 cents) and level (0 to 100%). Init starts with A on sine at full level and B muted. Tuning and level changes are smoothed, and waveform changes crossfade while preserving phase.
@@ -53,22 +61,24 @@ Live Modulation displays LFO phase and representative-voice modulation, includin
 
 The v0.7.0 baseline introduced **81 automatable VST3 parameters**. The original 69 remain in their original order. Twelve appended parameters provide two waveform overrides, six shaping controls and four route destination overrides for PWM. Expanded waveform and destination choices preserve the original automation lanes. Returning an override to Legacy resumes the parked legacy value.
 
-Both VST3 class IDs, manufacturer code `Strm`, plug-in code `St01`, bundle identifier `com.stratum.synth`, `STRATUM` state root and `stratumPatch` metadata key remain unchanged. Legacy states load with the added controls at their defaults.
+Classic retains both accepted VST3 class IDs, manufacturer code `Strm`, plug-in code `St01`, bundle identifier `com.stratum.synth`, `STRATUM` state root and `stratumPatch` metadata key remain unchanged. Compatible old patch data loads with added controls at their defaults. Precision has distinct class IDs and bundle identifier com.oscira.precision.experimental.
 
 ## Build and test on Windows
 
 Use a C++17-capable MSVC x64 toolset, a Windows SDK, Git and CMake 3.22 or newer. The commands below use the Visual Studio 18 2026 generator, which requires CMake 4.2 or newer. The accepted build used Visual Studio Community 2026, MSVC 19.52.37029, Windows SDK 10.0.28000.0 and CMake 4.3.1. The first configuration fetches JUCE 8.0.12 at pinned commit `29396c22c93392d6738e021b83196283d6e4d850`.
 
 ```powershell
-Set-Location 'C:\Development\OSCIRA'
-cmake -S . -B build-v071 -G 'Visual Studio 18 2026' -A x64
-cmake --build build-v071 --config Release --target STRATUM_VST3 STRATUM_EngineTests --parallel
-ctest --test-dir build-v071 -C Release --output-on-failure
+Set-Location 'C:\Development\OSCIRA\build-precision\source'
+cmake -S . -B ../build-precision-repro -G 'Visual Studio 18 2026' -A x64
+cmake --build ../build-precision-repro --config Release --target STRATUM_VST3 STRATUM_EngineTests --parallel
+ctest --test-dir ../build-precision-repro -C Release --output-on-failure
 ```
 
 Use a fresh build directory to preserve accepted bundles. If the tools are outside PATH, invoke the CMake and CTest executables by their full paths. A local checkout of the exact pinned JUCE commit can be supplied with `-DFETCHCONTENT_SOURCE_DIR_JUCE=C:/Development/OSCIRA/Dependencies/JUCE`.
 
-## Install in FL Studio
+The commands above build Precision from the experimental worktree. To build Classic, check out its accepted tag in a separate worktree. Use the verified rollback artifact when the exact tested binary is required.
+
+## Install accepted Classic in FL Studio
 
 1. Close FL Studio. Copy the complete `Oscira.vst3` directory from `build-v071/STRATUM_artefacts/Release/VST3/` to `C:/Program Files/Common Files/VST3/`. The accepted release is kept locally at `Backups/v0.7.1/Oscira.vst3`. Keep one installed bundle with these class IDs across scanned directories.
 2. Open **Options > Manage plugins**, enable **Verify plugins**, and scan. Add **Oscira** as an instrument and trigger notes from the Piano Roll.
@@ -103,7 +113,7 @@ v0.7.1 exposes 98 host parameters. It keeps the 81 v0.7.0 records and appends th
 
 ## Source layout and roadmap
 
-v0.7.2 closed as experimental research. Phase Modulation, Ring Modulation, True FM and Hard Sync remain deferred. v0.7.1 remains the accepted production version. The [private research archive](https://github.com/DKL404/OSCIRA/tree/ce6d9c64cdeb89c58cef5f3f417de99c6d801ed5/Research/v072-advanced-synthesis) preserves the fixtures and measurements. v0.8.0 Advanced Distortion is in design review.
+v0.7.2 closed as experimental research. Phase Modulation, Ring Modulation, True FM and Hard Sync remain deferred. v0.7.1 remains the accepted production version. The [private research archive](https://github.com/DKL404/OSCIRA/tree/ce6d9c64cdeb89c58cef5f3f417de99c6d801ed5/Research/v072-advanced-synthesis) preserves the fixtures and measurements. The v0.8.0 Precision checkpoint is archived. The v0.8.1 interactive EQ design awaits approval. The proposed sequence after EQ is Starter Factory Presets (v0.8.2), Wavetable Synthesis (v0.8.3), Complete Factory Library (v0.9.0), Optimisation and Refinement (v0.9.1), and Commercial Release (v1.0). Multiband distortion and deferred synthesis research remain in the future backlog.
 
 - `Source/PluginProcessor.*` and `Source/Parameters.*` handle the host and automation. `Source/SynthVoice.*`, `Source/Oscillator.*`, `Source/VoiceFilter.*`, `Source/Envelope.*`, `Source/Lfo.*`, `Source/Modulation.*` and `Source/Effects*` contain synthesis and effects logic.
 - The editor, analysis, telemetry and preset code live in `Source/`. Portable state and local preset I/O are in `Source/PatchState.*`. Automated regressions are in `Tests/`, and the Phase Cut vectors are in `Assets/Brand/`.
