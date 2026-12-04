@@ -13,6 +13,8 @@ Precision uses plug-in code Pr01 and its own VST3 class IDs and library at OSCIR
 
 ## v0.8.1 Precision parametric EQ
 
+The owner confirmed overall FL Studio acceptance. The accepted bundle and manifest are in Backups/v0.8.1-Precision-accepted. The exact accepted source is tagged precision-v0.8.1-accepted.
+
 Open **Effects → EQ**. Turn on EQ and enable the bands you want to use. The six slots start as High Pass 30 Hz, Low Shelf 100 Hz, Bell 350 Hz, Bell 2.2 kHz, High Shelf 6.5 kHz and Low Pass 17 kHz. Older Precision patches start with EQ off and all six bands disabled. **Reset to flat** restores these EQ defaults only.
 
 Choose a band to see its type, frequency, gain and Q. Drag its graph node to change frequency and, where applicable, gain. Scroll over a node to adjust Q where applicable. Frequency spans 20 Hz to 20 kHz, limited below Nyquist in DSP. Gain spans -18 to +18 dB and Q spans 0.30 to 12. The shelving slope is fixed at S=1, so shelves park Q. High-pass, low-pass and notch park gain. Parked values remain stored and automatable, and are used again when an applicable type is selected. Frequency, gain and Q support macro assignments.

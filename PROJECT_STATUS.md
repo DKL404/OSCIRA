@@ -1,13 +1,19 @@
 # OSCIRA project status
 
 
+## v0.8.1 - Owner-accepted Precision parametric EQ
+
+- The owner confirmed overall manual FL Studio acceptance. Individual scenario outcomes and DAW CPU measurements were not reported. The earlier EQ issue was withdrawn after the owner found that global EQ was bypassed.
+- The accepted unmodified Windows x64 Release bundle is archived in Backups/v0.8.1-Precision-accepted. Its four files match SHA256.txt. Module SHA-256 D46A9062C3EE1FFFF67550FB51351ECE5FB313727B0AF76844351F35040EB14A. The annotated tag precision-v0.8.1-accepted references 95bb1fd1adad9c544d1013cc6280ba3ce7bb36f0.
+- Potential v0.9.1 EQ usability work includes clearer global and individual enable states, automatic band activation during deliberate node editing, and a configured-response preview while globally bypassed. These proposals did not require a corrective v0.8.1 build.
+
 ## v0.8.1 — Precision interactive parametric EQ
 
 - Development branch: feature/v0.8.1-parametric-eq. The annotated Precision acceptance tag precision-v0.8.0-accepted points to 100844392dd2efb490a8b1a012fa161c36f3ca47. All six OSCIRA rollback manifests (24 files) matched. v0.7.1 remains the accepted Classic release.
 - Six minimum-phase stereo/mono bands sit between Distortion and Chorus. Precision retains both class IDs, 49 samples of algorithmic latency and its separate library. The original 105 parameters precede 31 new parameters. Older patches load with the EQ and all bands disabled.
 - The processor uses double-precision transposed direct-form II biquads with pole checks, fixed prewarming history and 15 ms output crossfades. Interrupted changes coalesce to the latest requested target. The settled bypass is exact. Shelves use S=1 and park Q. Pass and notch filters park gain. Frequency is capped at 0.45 times sample rate and 20 kHz.
 - The Effects EQ view has a six-band response and native readouts. Its mint stereo-power spectrum taps Pre-EQ through the existing analysis queue. The five Live choices and the persistent Final meter retain their original meaning.
-- EQ qualification uses an independent analog transfer function transformed to the digital domain. The complex single-band tolerance is 2e-7 absolute + 1e-6 relative near nulls; the measured six-band impulse response uses 3e-6 absolute and direct-form-I fade reference uses 2e-7 absolute. The Native Windows fixtures exercise state recall, automation metadata, latency and monitor isolation. FL Studio EQ acceptance remains pending.
+- EQ qualification uses an independent analog transfer function transformed to the digital domain. The complex single-band tolerance is 2e-7 absolute + 1e-6 relative near nulls; the measured six-band impulse response uses 3e-6 absolute and direct-form-I fade reference uses 2e-7 absolute. The Native Windows fixtures exercise state recall, automation metadata, latency and monitor isolation. This was the pre-acceptance qualification.
 
 
 ### Windows x64 native qualification
@@ -17,7 +23,7 @@
 - Matched EQ-off p95 across the two alternating runs increased by at most 2.24%. At 44.1 kHz / 256 samples p95 was 351.5 microseconds for the accepted baseline, 351.4 for EQ off, 354.1 for one band, 359.2 for six bands, 367.8 for automated type changes with Live visible, and 374.1 with the EQ spectrum. Three serial instances measured 1039.6 microseconds for baseline, 1044.6 with EQ off and 1075.5 under automation, with zero deadline misses. The active spectra/automation runs met the p95 budget at all four rates. At 192 kHz / 32 samples, the worst measured p95 was 58.6 microseconds against a 166.67-microsecond deadline. Some runs still missed individual extreme-buffer deadlines, including 31 of 100,000 with automation and EQ spectrum visible. This remains an open performance limitation.
 - EQ DSP state is 3,488 bytes including both transition lanes, prewarm history and the response mailbox. It adds no dynamic block scratch or second analysis queue. Warm compiled diagnostic process-private memory was 154,550,272 bytes for the baseline and 154,841,088 bytes for v0.8.1, with a measured transition peak of 154,890,240 bytes. These are whole native host process figures.
 - Full Windows x64 Release and MSVC AddressSanitizer CTest runs passed. A targeted ASan editor render and 48 native processor/editor lifecycles passed HeapValidate. The Windows build uses Visual Studio 18 x64 and the pinned JUCE commit. Manual validation artefacts are kept under build-v081/host-validation outside source control.
-- Editor screenshots covered 75%, 85%, 100%, 110%, 125% and 140%. Manual FL Studio acceptance is required for project reopening, in-host automation, offline export and host interaction. Use only one installed Precision bundle because v0.8.0 and v0.8.1 share the same Precision identity. To roll back, restore the complete accepted Precision bundle from Backups/v0.8.0-Precision-accepted. Leave Classic installed for Classic projects.
+- Editor screenshots covered 75%, 85%, 100%, 110%, 125% and 140%. The owner subsequently confirmed overall FL Studio acceptance. Use only one installed Precision bundle because v0.8.0 and v0.8.1 share the same Precision identity. To roll back, restore the complete accepted Precision bundle from Backups/v0.8.0-Precision-accepted. Leave Classic installed for Classic projects.
 
 ## v0.8.0 — Owner-accepted Precision and release closure
 
