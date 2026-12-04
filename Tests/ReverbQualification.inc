@@ -420,6 +420,53 @@ void driveSweep(vst::IComponent& component)
                      <<','<<highFraction(clean,end,rate)<<','<<highFraction(matched,end,rate)<<'\n';
         }
 }
+
+void compareFactoryRevision(vst::IComponent& component, const juce::File& folder, const juce::File& original)
+{
+    require(folder.createDirectory().wasOk(), "Cannot create comparison folder");
+    const auto archive = juce::parseXML(original);
+    require(archive && archive->hasTagName("FOUNDATIONS"), "Original Foundations XML unavailable");
+    const juce::TemporaryFile location(".oscira-refinement-test");
+    PresetLibrary library(location.getFile(), true);
+    const auto entries = library.scan();
+    constexpr int rate = 48000;
+    constexpr double hold = 1.2, tail = 5.0;
+    for (const juce::String& name : {juce::String("Event Horizon"), juce::String("Midnight Keys")})
+    {
+        const auto entry = std::find_if(entries.begin(), entries.end(), [&](const auto& item) { return item.metadata.name == name; });
+        require(entry != entries.end(), "Refinement preset missing");
+        const juce::XmlElement* saved = nullptr;
+        for (const auto* recipe : archive->getChildIterator())
+            if (recipe->getStringAttribute("id") == entry->metadata.id) saved = recipe;
+        require(saved != nullptr, "Original preset ID no longer exists");
+        StratumProcessor oldState(true), newState(true);
+        require(oldState.patch.loadFactory(*saved) && library.load(newState.patch, *entry), "Cannot restore original or refined state");
+
+        for (const auto& pair : {std::make_pair("original", &oldState), std::make_pair("refined", &newState)})
+        {
+            auto& patch = *pair.second;
+            for (int i = 0; i <= 2; ++i)
+            {
+                patch.patch.applyMacro(3, float(i)*.5f, false);
+                const auto data = compiled(component, patch, rate, 2, {55,59,62}, .78f, hold, tail);
+                const auto stem = name + " - " + pair.first + " - Space " + juce::String(i*50);
+                write(folder, stem, data, rate);
+                const auto active = measure(data, 0, size_t(hold*rate));
+                const auto release = measure(data, size_t((hold+.75)*rate), size_t((hold+2.4)*rate));
+                const auto total = measure(data, 0, data.size());
+                const auto final = measure(data, data.size()-rate/4, data.size());
+                require(total.peak < .8 && active.rms > .001 && final.rms < .0001, "Refinement audition safety gate failed");
+                std::cout << "refined-patch," << name << ',' << pair.first << ',' << i*50 << ','
+                          << total.peak << ',' << active.rms << ',' << release.rms << ',' << final.rms << '\n';
+
+                // Exact raw float files provide a bit-level comparison across the two VST3 binaries.
+                if (std::string_view(pair.first) == "original")
+                    require(folder.getChildFile(stem+".f32").replaceWithData(data.data(), data.size()*sizeof(Samples::value_type)),
+                            "Could not write previous state parity samples");
+            }
+        }
+    }
+}
 void run(vst::IComponent& component,const juce::File& folder,bool driveOnly)
 {
     require(folder.createDirectory().wasOk(),"Cannot create investigation folder");

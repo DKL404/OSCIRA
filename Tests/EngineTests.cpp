@@ -304,6 +304,7 @@ private:
 
 juce::File reverbQualificationFolder;
 bool reverbDriveOnly = false;
+juce::File originalFactoryRecipes;
 
 class EffectAutomation final : public vst::IParameterChanges
 {
@@ -1216,7 +1217,9 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
             require(view->removed() == kResultOk, "Compiled VST3 editor failed to detach");
             view.reset();
         }
-        if (reverbQualificationFolder != juce::File())
+        if (originalFactoryRecipes != juce::File())
+            reverbQualification::compareFactoryRevision(*component, reverbQualificationFolder, originalFactoryRecipes);
+        else if (reverbQualificationFolder != juce::File())
             reverbQualification::run(*component, reverbQualificationFolder, reverbDriveOnly);
         controllerConnection->disconnect(componentConnection.get());
         controller->terminate();
@@ -1239,6 +1242,15 @@ int main(int argc, char* argv[])
         return renderDistortionQualification(juce::File(argv[2]));
     try
     {
+        if (argc == 5 && juce::String(argv[1]) == "--qualify-refinement")
+        {
+            reverbQualificationFolder = juce::File(argv[3]);
+            originalFactoryRecipes = juce::File(argv[4]);
+            std::vector<float> dry, wet;
+            testVst3(argv[2], false, dry, wet, false, 0, nullptr, true, nullptr, nullptr,
+                     true, true, nullptr, nullptr, true, 0, 49, false, false, false, true);
+            return 0;
+        }
         if (argc == 4 && (juce::String(argv[1]) == "--qualify-reverb" || juce::String(argv[1]) == "--qualify-reverb-drive"))
         {
             reverbQualificationFolder = juce::File(argv[3]);

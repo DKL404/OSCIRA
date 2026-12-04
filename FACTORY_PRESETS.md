@@ -22,7 +22,7 @@
 
 | # | Sound | Description | Macro targets (native start to end) |
 |---:|---|---|---|
-| 11 | Event Horizon | Wide cinematic saws with a high octave shimmer. | Brightness: filter.cutoff 3200 to 4960<br>Space: fx.reverb.mix 23 to 32<br>Width: oscA.unisonSpread 65 to 92<br>Attack: ampEnv.attack 270 to 459<br>Release: ampEnv.release 1050 to 1491 |
+| 11 | Event Horizon | Wide cinematic saws with a high octave shimmer. | Brightness: filter.cutoff 3200 to 4960<br>Space: fx.reverb.mix 36 to 48<br>Width: oscA.unisonSpread 65 to 92<br>Attack: ampEnv.attack 270 to 459<br>Release: ampEnv.release 1050 to 1491 |
 | 12 | Polar Drift | Additive organ chords with slow filter drift. | Character: oscA.organBlend 48 to 66<br>Movement: route2.amount 15 to 24<br>Brightness: filter.cutoff 2650 to 4107.5<br>Space: fx.reverb.mix 21 to 30<br>Width: fx.chorus.width 74 to 94<br>Attack: ampEnv.attack 410 to 697<br>Release: ampEnv.release 1300 to 1846 |
 | 13 | Afterglow | Warm triangle chords with a soft detuned saw halo. | Brightness: filter.cutoff 1280 to 1984<br>Space: fx.reverb.mix 22 to 31<br>Width: oscA.unisonSpread 65 to 92, fx.chorus.width 74 to 94<br>Attack: ampEnv.attack 220 to 374<br>Release: ampEnv.release 1040 to 1476.8 |
 | 14 | Glacial Veil | Slow pulse-width movement above a soft sine bed. | Movement: route1.amount 19 to 29<br>Brightness: filter.cutoff 2850 to 4417.5<br>Space: fx.reverb.mix 27 to 36<br>Texture: noise.level 4 to 2.6<br>Attack: ampEnv.attack 550 to 935<br>Release: ampEnv.release 1580 to 2243.6 |
@@ -61,7 +61,7 @@
 
 | # | Sound | Description | Macro targets (native start to end) |
 |---:|---|---|---|
-| 35 | Midnight Keys | Soft electric-style keys with a rounded octave overtone. | Brightness: filter.cutoff 3100 to 4805<br>Space: fx.reverb.mix 12 to 21<br>Width: fx.chorus.width 74 to 94<br>Attack: ampEnv.attack 9 to 15.3<br>Release: ampEnv.release 352 to 499.84 |
+| 35 | Midnight Keys | Soft electric-style keys with a rounded octave overtone. | Brightness: filter.cutoff 3100 to 4805<br>Space: fx.reverb.mix 30 to 41<br>Width: fx.chorus.width 74 to 94<br>Attack: ampEnv.attack 9 to 15.3<br>Release: ampEnv.release 352 to 499.84 |
 | 36 | Porcelain Tines | Soft sine keys with light folded tine harmonics. | Character: oscB.foldDrive 1.8 to 2.45<br>Brightness: filter.cutoff 5200 to 8060<br>Texture: fx.eq.band3.gain 2 to 4<br>Release: ampEnv.release 300 to 426 |
 | 37 | Ember Organ | Additive organ keys with a bright upper layer. | Character: oscA.organBlend 66 to 84<br>Brightness: filter.cutoff 4000 to 6200<br>Width: fx.chorus.width 74 to 94<br>Attack: ampEnv.attack 9 to 15.3<br>Release: ampEnv.release 220 to 312.4 |
 | 38 | Dust Piano | Muted electric-style keys with a short square attack. | Brightness: filter.cutoff 1790 to 2774.5<br>Space: fx.reverb.mix 14 to 23<br>Texture: noise.level 3 to 1.95<br>Release: ampEnv.release 318 to 451.56 |

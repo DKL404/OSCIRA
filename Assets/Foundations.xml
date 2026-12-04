@@ -238,8 +238,8 @@
     <TARGET macro="7" id="ampEnv.release" start="190" end="269.8"/>
   </PRESET>
   <PRESET id="08f082ab2d0c425a9e0000000000000b" name="Event Horizon" category="Pads" note="55" tags="sustained, chord" description="Wide cinematic saws with a high octave shimmer.">
-    <PARAM id="oscA.level" value="38"/>
-    <PARAM id="oscB.level" value="27"/>
+    <PARAM id="oscA.level" value="44"/>
+    <PARAM id="oscB.level" value="31"/>
     <PARAM id="filter.mode" value="1"/>
     <PARAM id="filter.cutoff" value="3200"/>
     <PARAM id="filter.resonance" value="0.72"/>
@@ -255,11 +255,11 @@
     <PARAM id="oscA.unisonSpread" value="65"/>
     <PARAM id="oscA.unisonBlend" value="70"/>
     <PARAM id="fx.reverb.enabled" value="1"/>
-    <PARAM id="fx.reverb.mix" value="23"/>
-    <PARAM id="fx.reverb.decay" value="2.9"/>
-    <PARAM id="fx.reverb.damping" value="63"/>
+    <PARAM id="fx.reverb.mix" value="36"/>
+    <PARAM id="fx.reverb.decay" value="3.1"/>
+    <PARAM id="fx.reverb.damping" value="43"/>
     <TARGET macro="2" id="filter.cutoff" start="3200" end="4960"/>
-    <TARGET macro="3" id="fx.reverb.mix" start="23" end="32"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="36" end="48"/>
     <TARGET macro="4" id="oscA.unisonSpread" start="65" end="92"/>
     <TARGET macro="6" id="ampEnv.attack" start="270" end="459"/>
     <TARGET macro="7" id="ampEnv.release" start="1050" end="1491"/>
@@ -930,8 +930,8 @@
     <TARGET macro="7" id="ampEnv.release" start="213" end="302.46"/>
   </PRESET>
   <PRESET id="08f082ab2d0c425a9e00000000000023" name="Midnight Keys" category="Keys" note="60" tags="chord, expressive" description="Soft electric-style keys with a rounded octave overtone.">
-    <PARAM id="oscA.level" value="45"/>
-    <PARAM id="oscB.level" value="24"/>
+    <PARAM id="oscA.level" value="52"/>
+    <PARAM id="oscB.level" value="28"/>
     <PARAM id="filter.mode" value="1"/>
     <PARAM id="filter.cutoff" value="3100"/>
     <PARAM id="filter.resonance" value="0.76"/>
@@ -947,11 +947,11 @@
     <PARAM id="fx.chorus.width" value="74"/>
     <PARAM id="fx.chorus.depth" value="2.5"/>
     <PARAM id="fx.reverb.enabled" value="1"/>
-    <PARAM id="fx.reverb.mix" value="12"/>
-    <PARAM id="fx.reverb.decay" value="1.55"/>
-    <PARAM id="fx.reverb.damping" value="63"/>
+    <PARAM id="fx.reverb.mix" value="30"/>
+    <PARAM id="fx.reverb.decay" value="2.65"/>
+    <PARAM id="fx.reverb.damping" value="46"/>
     <TARGET macro="2" id="filter.cutoff" start="3100" end="4805"/>
-    <TARGET macro="3" id="fx.reverb.mix" start="12" end="21"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="30" end="41"/>
     <TARGET macro="4" id="fx.chorus.width" start="74" end="94"/>
     <TARGET macro="6" id="ampEnv.attack" start="9" end="15.3"/>
     <TARGET macro="7" id="ampEnv.release" start="352" end="499.84"/>

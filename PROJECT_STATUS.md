@@ -1,6 +1,18 @@
 # OSCIRA project status
 
 
+## v0.8.2 - Final Foundations refinement candidate
+
+- The owner completed the focused listening trial and reported sufficient reverb strength, appropriate overall volume and pleasant character with room for more immersion. Their production reference includes SpaceOut and Kleverb. The original manual validation record remains 37/38 pending a focused retest of the refined bundle.
+- Event Horizon retains its layered saw character. Oscillator A/B levels changed 38/27 to 44/31, reverb Mix 23% to 36%, Decay 2.90 s to 3.10 s, Damping 63% to 43%, and the Space range changed from 23–32% to 36–48% Mix.
+- Midnight Keys retains the electric-style transient and chorus. Oscillator A/B levels changed 45/24 to 52/28, reverb Mix 12% to 30%, Decay 1.55 s to 2.65 s, Damping 63% to 46%, and Space changed from 12–21% to 30–41% Mix. The shorter tail relative to Event Horizon preserves keys articulation.
+- Dark Matter stays a warm, focused distorted bass. The gain trial showed that its larger wet tail under distortion was driven chiefly by level, so the shipped recipe remains. Solar Flare retains its tempo-independent lead echoes and Space-to-Delay assignment. Glass Circuit retains its short pluck, stereo echoes and Space-to-Delay assignment. Adding persistent reverb to either would change the existing musical role. The 48 other recipes and all 50 stable IDs remain intact.
+- Future backlog proposals for prioritisation include master output gain, independent reverb wet gain, pre-delay, expanded stereo-width control, diffusion and density, reverb modulation, independent low/high-frequency shaping, alternative reverb algorithms, and shimmer and experimental ambient spaces. The existing reverb already has a Width parameter. These proposals are not approved scope.
+
+- Windows x64 Release and native CTest passed. All 50 presets passed recall, macro endpoints/midpoints and a full-velocity eight-note stress chord. Maximum chord peak was 0.499596 FS with no ceiling hits. The two refined tails continued after bypass and retired. All 136 compiled records and both Precision class IDs matched. Both modules reported 49 samples.
+- Six renders of the original states (Space at 0%, 50% and 100% on both patches) were bit-identical between the original and refined VST3. Comparisons are in build-v082-refined/refined-audio. The source fixture is STRATUM_EngineTests.exe --qualify-refinement <module> <output folder> <original Foundations XML>.
+- Matched 48 kHz / 64-sample p95 averaged 30.55 to 29.9 microseconds. Three serial instances at 44.1 kHz / 256 samples measured 1083.3 to 1097.9 microseconds group p95. Warm private process memory was 154075136 to 154849280 bytes. The refined bundle is separately staged in build-v082-refined/host-validation. FL Studio retest is pending.
+
 ## v0.8.2 - Owner validation and gain/reverb investigation
 
 - The owner reported 37/38 FL Studio checks passed. Overall preset volume remains unconfirmed. They reported quiet reverb and greater audibility when adding distortion. Subjective ratings for the v0.9.0 complete library backlog were Bass 3/5, Pads 4/5, Leads 4/5, Plucks 3/5, Keys 4/5, Textures 3/5, Rhythmic 2/5 and Sound Effects 1/5. Retain the direction of pads and keys. Give plucks more body and character, rhythmic patches more movement, sound effects more substance, leads more excitement, and basses more warmth and punch.

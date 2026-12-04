@@ -35,13 +35,17 @@ Result render(StratumProcessor& synth, Tempo& clock, const PresetLibrary::Entry&
               int exercise, juce::AudioFormatWriter* writer)
 {
     constexpr int rate = 48000, block = 256;
+    const bool stress = exercise == 3;
+    const bool refined = entry.metadata.name == "Event Horizon" || entry.metadata.name == "Midnight Keys";
     const bool chord = entry.metadata.category == "Pads" || entry.metadata.category == "Keys";
     const int root = juce::jlimit(24, 82, entry.auditionNote + (exercise == 1 ? -5 : exercise == 2 ? 7 : 0));
-    const float velocity = exercise == 1 ? .48f : exercise == 2 ? .94f : .72f;
+    const float velocity = stress ? 1.0f : exercise == 1 ? .48f : exercise == 2 ? .94f : .72f;
     clock.bpm = exercise == 1 ? 87.0 : exercise == 2 ? 147.0 : 120.0;
     synth.prepareToPlay(rate, block);
     const int holdBlocks = (entry.metadata.category == "Rhythmic" ? 390 : 285);
-    constexpr int tailBlocks = 940;
+    const int tailBlocks = stress && refined ? 1500 : 940;
+    bool bypassPreservedTail = false;
+    double tailWithoutReverb = 0;
     juce::AudioBuffer<float> audio(2, block);
     juce::MidiBuffer midi;
     Result result;
@@ -50,13 +54,22 @@ Result render(StratumProcessor& synth, Tempo& clock, const PresetLibrary::Entry&
     {
         midi.clear();
         if (i == 0 || i == holdBlocks)
-            for (const int interval : {0, 4, 7})
+            for (const int interval : {0, 4, 7, 12, 16, 19, 24, 28})
             {
-                if (interval != 0 && !chord) continue;
+                if (!stress && (interval > 7 || (interval != 0 && !chord))) continue;
                 midi.addEvent(i == 0 ? juce::MidiMessage::noteOn(1,root+interval,velocity)
                                      : juce::MidiMessage::noteOff(1,root+interval), 0);
             }
+        if (stress && refined && i == holdBlocks + 50)
+            synth.parameters.state.getParameter("fx.reverb.enabled")->setValueNotifyingHost(0);
         synth.processBlock(audio, midi);
+        if (stress && refined && i == holdBlocks + 50)
+        {
+            tailWithoutReverb = Parameters::maximumReleaseMs / 1000.0
+                + EffectsRack::tailEstimate(synth.parameters.readEffects(), 1.0);
+            bypassPreservedTail = synth.getTailLengthSeconds() > tailWithoutReverb + .001
+                && audio.getMagnitude(0, block) > .000001f;
+        }
         if (writer && i < holdBlocks + 540)
             check(writer->writeFromAudioSampleBuffer(audio, 0, block), "Could not write audition WAV");
         for (int c = 0; c < 2; ++c)
@@ -72,6 +85,9 @@ Result render(StratumProcessor& synth, Tempo& clock, const PresetLibrary::Entry&
     }
     result.rms = std::sqrt(square / (holdBlocks * block * 2));
     result.tail = std::sqrt(tailSquare / (94 * block * 2));
+    if (stress && refined)
+        check(bypassPreservedTail && std::abs(synth.getTailLengthSeconds() - tailWithoutReverb) < 1e-6,
+              "Refined reverb did not ring out and retire after bypass");
     synth.releaseResources();
     return result;
 }
@@ -159,6 +175,14 @@ int qualifyFoundations(const juce::File& folder)
                 clipped += result.ceilingSamples;
                 tail = std::max(tail,result.tail);
             }
+            check(library.load(synth.patch,entry), "Loud chord preset load failed: " + name);
+            for (size_t macro = 0; macro < initial.macros.size(); ++macro)
+                if (!initial.macros[macro].targets.empty()) synth.patch.applyMacro(macro,1.0f,false);
+            const auto loud = render(synth,clock,entry,3,nullptr);
+            check(loud.peak < .8 && loud.ceilingSamples == 0 && loud.tail < .0015,
+                  "Eight-note headroom or release gate: " + name);
+            if (exportAudio)
+                std::cout << "loud," << name << ',' << loud.peak << ',' << loud.rms << ',' << loud.tail << ',' << loud.ceilingSamples << '\n';
             check(normal.rms > .00012 && largest < .80 && clipped == 0 && tail < .0015,
                   "Preset level/tail gate: " + name + " peak=" + juce::String(largest,6) + " tail=" + juce::String(tail,6));
             if (exportAudio)
