@@ -1,6 +1,12 @@
 # OSCIRA project status
 
 
+## v0.8.2 - Owner-accepted Foundations
+
+- The owner reported 12/12 on the refined FL Studio retest. Precision opened correctly. Event Horizon and Midnight Keys had sufficient reverb without distortion, appropriate overall volume and useful Space controls. Midnight Keys retained articulation. Loud chords were clean. Earlier projects restored their original sound and factory reloads chose the refined sound. The owner reported no unexpected performance or stability issues.
+- The original 37/38 validation, gain and reverb investigation and listening trial remain separate records. The retest closes acceptance of the refined candidate without changing the first result or adding independent DAW performance measurements.
+- The verified four-file rollback is Backups/v0.8.2-Precision-accepted. The annotated precision-v0.8.2-accepted tag targets 4f7dd00ee52362552498473f5de006a74a9ba132. Module SHA-256 DBC24A02184743BA9E0174ED452B9475284F1D28AB111F1DA77D58DD492DF1DF.
+
 ## v0.8.2 - Final Foundations refinement candidate
 
 - The owner completed the focused listening trial and reported sufficient reverb strength, appropriate overall volume and pleasant character with room for more immersion. Their production reference includes SpaceOut and Kleverb. The original manual validation record remains 37/38 pending a focused retest of the refined bundle.

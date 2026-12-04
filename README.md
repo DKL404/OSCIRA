@@ -25,6 +25,8 @@ The Precision order is **Distortion → EQ → Chorus → Delay → Reverb → O
 
 ## v0.8.2 Precision - Starter Factory Presets
 
+The owner accepted the refined bundle after a 12/12 FL Studio retest. The accepted source tag is precision-v0.8.2-accepted. The bundle, manifest and source record are in Backups/v0.8.2-Precision-accepted.
+
 **OSCIRA Foundations** includes 50 original sounds across Bass, Pads, Leads, Plucks, Keys, Textures, Rhythmic and Sound Effects. Init is separate. The [catalogue and macro mappings](FACTORY_PRESETS.md) describe each sound. Rhythmic patches use the existing tempo-synced LFOs and modulation matrix.
 
 Open **Browser** to filter Factory or User presets, narrow by category, search names and tags, and mark favourites. **Load Init** remains available while filtered. The browser shows the description and marks the loaded preset. Previous and next follow the browser filters. **Save As** makes an editable user copy of a factory preset.
