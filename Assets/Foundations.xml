@@ -1,0 +1,1417 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FOUNDATIONS schema="1" collection="OSCIRA Foundations" author="OSCIRA">
+  <PRESET id="08f082ab2d0c425a9e00000000000001" name="Substructure" category="Bass" note="36" tags="low, mono-friendly" description="Clean sine sub with a rounded triangle edge.">
+    <PARAM id="oscA.level" value="58"/>
+    <PARAM id="oscB.level" value="13"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="270"/>
+    <PARAM id="filter.resonance" value="0.8"/>
+    <PARAM id="ampEnv.attack" value="5"/>
+    <PARAM id="ampEnv.decay" value="280"/>
+    <PARAM id="ampEnv.sustain" value="81"/>
+    <PARAM id="ampEnv.release" value="132"/>
+    <PARAM id="oscA.waveform" value="0"/>
+    <PARAM id="oscB.waveform" value="3"/>
+    <PARAM id="sub.level" value="21"/>
+    <PARAM id="fx.eq.enabled" value="1"/>
+    <PARAM id="fx.eq.band1.enabled" value="1"/>
+    <PARAM id="fx.eq.band1.type" value="3"/>
+    <PARAM id="fx.eq.band1.frequency" value="28"/>
+    <PARAM id="fx.eq.band1.gain" value="0"/>
+    <PARAM id="fx.eq.band1.q" value="0.71"/>
+    <TARGET macro="2" id="filter.cutoff" start="270" end="418.5"/>
+    <TARGET macro="7" id="ampEnv.release" start="132" end="187.44"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000002" name="Dark Matter" category="Bass" note="36" tags="low, mono-friendly" description="Folded bass with a dense filtered Soft Clip edge.">
+    <PARAM id="oscA.level" value="42"/>
+    <PARAM id="oscB.level" value="18"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="910"/>
+    <PARAM id="filter.resonance" value="1"/>
+    <PARAM id="ampEnv.attack" value="4"/>
+    <PARAM id="ampEnv.decay" value="240"/>
+    <PARAM id="ampEnv.sustain" value="69"/>
+    <PARAM id="ampEnv.release" value="105"/>
+    <PARAM id="oscA.expandedWave" value="2"/>
+    <PARAM id="oscB.waveform" value="1"/>
+    <PARAM id="oscA.foldDrive" value="2.8"/>
+    <PARAM id="fx.distortion.enabled" value="1"/>
+    <PARAM id="fx.distortion.drive" value="18"/>
+    <PARAM id="fx.distortion.mix" value="25"/>
+    <PARAM id="fx.distortion.output" value="-3"/>
+    <PARAM id="fx.distortion.preHpEnabled" value="1"/>
+    <PARAM id="fx.distortion.preHpHz" value="85"/>
+    <PARAM id="fx.distortion.postLpEnabled" value="1"/>
+    <PARAM id="fx.distortion.postLpHz" value="4100"/>
+    <TARGET macro="0" id="oscA.foldDrive" start="2.8" end="3.45"/>
+    <TARGET macro="0" id="fx.distortion.drive" start="18" end="23"/>
+    <TARGET macro="2" id="filter.cutoff" start="910" end="1410.5"/>
+    <TARGET macro="7" id="ampEnv.release" start="105" end="149.1"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000003" name="Neon Drive" category="Bass" note="36" tags="low, mono-friendly" description="Analogue-style saw and pulse bass with slow duty-cycle drift.">
+    <PARAM id="oscA.level" value="44"/>
+    <PARAM id="oscB.level" value="23"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="690"/>
+    <PARAM id="filter.resonance" value="1.4"/>
+    <PARAM id="ampEnv.attack" value="6"/>
+    <PARAM id="ampEnv.decay" value="310"/>
+    <PARAM id="ampEnv.sustain" value="71"/>
+    <PARAM id="ampEnv.release" value="117"/>
+    <PARAM id="oscA.waveform" value="1"/>
+    <PARAM id="oscB.expandedWave" value="1"/>
+    <PARAM id="sub.level" value="13"/>
+    <PARAM id="oscB.pulseWidth" value="34"/>
+    <PARAM id="route1.source" value="1"/>
+    <PARAM id="route1.expandedDestination" value="2"/>
+    <PARAM id="route1.amount" value="11"/>
+    <PARAM id="lfo1.waveform" value="1"/>
+    <PARAM id="lfo1.rate" value="0.88"/>
+    <TARGET macro="1" id="route1.amount" start="11" end="21"/>
+    <TARGET macro="2" id="filter.cutoff" start="690" end="1069.5"/>
+    <TARGET macro="7" id="ampEnv.release" start="117" end="166.14"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000004" name="Copper Coil" category="Bass" note="36" tags="low, mono-friendly" description="Compact square bass with a resonant attack.">
+    <PARAM id="oscA.level" value="42"/>
+    <PARAM id="oscB.level" value="19"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="550"/>
+    <PARAM id="filter.resonance" value="1.6"/>
+    <PARAM id="ampEnv.attack" value="3"/>
+    <PARAM id="ampEnv.decay" value="172"/>
+    <PARAM id="ampEnv.sustain" value="49"/>
+    <PARAM id="ampEnv.release" value="88"/>
+    <PARAM id="oscA.waveform" value="2"/>
+    <PARAM id="oscB.waveform" value="3"/>
+    <PARAM id="sub.level" value="14"/>
+    <PARAM id="filter.depth" value="2.5"/>
+    <PARAM id="filterEnv.decay" value="123.8"/>
+    <TARGET macro="2" id="filter.cutoff" start="550" end="852.5"/>
+    <TARGET macro="7" id="ampEnv.release" start="88" end="124.96"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000005" name="Violet Current" category="Bass" note="36" tags="low, mono-friendly" description="Narrow pulse and folded octave with stereo movement.">
+    <PARAM id="oscA.level" value="40"/>
+    <PARAM id="oscB.level" value="19"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="1240"/>
+    <PARAM id="filter.resonance" value="1.2"/>
+    <PARAM id="ampEnv.attack" value="4"/>
+    <PARAM id="ampEnv.decay" value="210"/>
+    <PARAM id="ampEnv.sustain" value="62"/>
+    <PARAM id="ampEnv.release" value="130"/>
+    <PARAM id="oscA.expandedWave" value="1"/>
+    <PARAM id="oscB.expandedWave" value="2"/>
+    <PARAM id="oscB.semitone" value="12"/>
+    <PARAM id="oscB.foldDrive" value="1.6"/>
+    <PARAM id="oscA.pulseWidth" value="34"/>
+    <PARAM id="route1.source" value="1"/>
+    <PARAM id="route1.expandedDestination" value="1"/>
+    <PARAM id="route1.amount" value="19"/>
+    <PARAM id="lfo1.waveform" value="1"/>
+    <PARAM id="lfo1.rate" value="0.88"/>
+    <TARGET macro="0" id="oscB.foldDrive" start="1.6" end="2.25"/>
+    <TARGET macro="1" id="route1.amount" start="19" end="29"/>
+    <TARGET macro="2" id="filter.cutoff" start="1240" end="1922"/>
+    <TARGET macro="7" id="ampEnv.release" start="130" end="184.6"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000006" name="Slate Runner" category="Bass" note="36" tags="low, mono-friendly" description="Two slightly detuned saws with a short filter snap.">
+    <PARAM id="oscA.level" value="48"/>
+    <PARAM id="oscB.level" value="22"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="1240"/>
+    <PARAM id="filter.resonance" value="0.9"/>
+    <PARAM id="ampEnv.attack" value="2"/>
+    <PARAM id="ampEnv.decay" value="145"/>
+    <PARAM id="ampEnv.sustain" value="55"/>
+    <PARAM id="ampEnv.release" value="83"/>
+    <PARAM id="oscA.waveform" value="1"/>
+    <PARAM id="oscB.waveform" value="1"/>
+    <PARAM id="oscB.fine" value="9"/>
+    <PARAM id="filter.depth" value="2.3"/>
+    <PARAM id="filterEnv.decay" value="104.4"/>
+    <PARAM id="fx.distortion.enabled" value="1"/>
+    <PARAM id="fx.distortion.drive" value="9"/>
+    <PARAM id="fx.distortion.mix" value="25"/>
+    <PARAM id="fx.distortion.output" value="-3"/>
+    <TARGET macro="0" id="fx.distortion.drive" start="9" end="14"/>
+    <TARGET macro="2" id="filter.cutoff" start="1240" end="1922"/>
+    <TARGET macro="7" id="ampEnv.release" start="83" end="117.86"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000007" name="Infra Red" category="Bass" note="36" tags="low, mono-friendly" description="Deep triangle bass with a second low sine layer.">
+    <PARAM id="oscA.level" value="48"/>
+    <PARAM id="oscB.level" value="17"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="420"/>
+    <PARAM id="filter.resonance" value="0.75"/>
+    <PARAM id="ampEnv.attack" value="9"/>
+    <PARAM id="ampEnv.decay" value="380"/>
+    <PARAM id="ampEnv.sustain" value="81"/>
+    <PARAM id="ampEnv.release" value="160"/>
+    <PARAM id="oscA.waveform" value="3"/>
+    <PARAM id="oscB.waveform" value="0"/>
+    <PARAM id="oscB.semitone" value="-12"/>
+    <PARAM id="sub.level" value="20"/>
+    <TARGET macro="2" id="filter.cutoff" start="420" end="651"/>
+    <TARGET macro="6" id="ampEnv.attack" start="9" end="15.3"/>
+    <TARGET macro="7" id="ampEnv.release" start="160" end="227.2"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000008" name="Boreal Step" category="Bass" note="36" tags="low, mono-friendly" description="Square bass with a clipped saw edge and synced cutoff motion.">
+    <PARAM id="oscA.level" value="45"/>
+    <PARAM id="oscB.level" value="13"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="780"/>
+    <PARAM id="filter.resonance" value="1.25"/>
+    <PARAM id="ampEnv.attack" value="7"/>
+    <PARAM id="ampEnv.decay" value="175"/>
+    <PARAM id="ampEnv.sustain" value="50"/>
+    <PARAM id="ampEnv.release" value="94"/>
+    <PARAM id="oscA.waveform" value="2"/>
+    <PARAM id="oscB.waveform" value="1"/>
+    <PARAM id="route2.source" value="2"/>
+    <PARAM id="route2.destination" value="1"/>
+    <PARAM id="route2.amount" value="18"/>
+    <PARAM id="lfo2.waveform" value="0"/>
+    <PARAM id="lfo2.rate" value="0.56"/>
+    <PARAM id="lfo2.sync" value="1"/>
+    <PARAM id="lfo2.division" value="9"/>
+    <PARAM id="fx.distortion.enabled" value="1"/>
+    <PARAM id="fx.distortion.drive" value="8"/>
+    <PARAM id="fx.distortion.mix" value="25"/>
+    <PARAM id="fx.distortion.output" value="-3"/>
+    <TARGET macro="0" id="fx.distortion.drive" start="8" end="13"/>
+    <TARGET macro="1" id="route2.amount" start="18" end="27"/>
+    <TARGET macro="2" id="filter.cutoff" start="780" end="1209"/>
+    <TARGET macro="6" id="ampEnv.attack" start="7" end="11.9"/>
+    <TARGET macro="7" id="ampEnv.release" start="94" end="133.48"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000009" name="Magnetic Core" category="Bass" note="36" tags="low, mono-friendly" description="Folded harmonic body over a steady sine floor.">
+    <PARAM id="oscA.level" value="42"/>
+    <PARAM id="oscB.level" value="24"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="1610"/>
+    <PARAM id="filter.resonance" value="0.8"/>
+    <PARAM id="ampEnv.attack" value="4"/>
+    <PARAM id="ampEnv.decay" value="230"/>
+    <PARAM id="ampEnv.sustain" value="59"/>
+    <PARAM id="ampEnv.release" value="150"/>
+    <PARAM id="oscA.expandedWave" value="2"/>
+    <PARAM id="oscB.waveform" value="0"/>
+    <PARAM id="oscB.semitone" value="-12"/>
+    <PARAM id="oscA.foldDrive" value="3.3"/>
+    <PARAM id="fx.eq.enabled" value="1"/>
+    <PARAM id="fx.eq.band3.enabled" value="1"/>
+    <PARAM id="fx.eq.band3.frequency" value="430"/>
+    <PARAM id="fx.eq.band3.gain" value="-3"/>
+    <TARGET macro="0" id="oscA.foldDrive" start="3.3" end="3.95"/>
+    <TARGET macro="2" id="filter.cutoff" start="1610" end="2495.5"/>
+    <TARGET macro="5" id="fx.eq.band3.gain" start="-3" end="-5"/>
+    <TARGET macro="7" id="ampEnv.release" start="150" end="213"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000000a" name="Night Transit" category="Bass" note="36" tags="low, mono-friendly" description="Warm pulse bass with a darker octave and short stereo echoes.">
+    <PARAM id="oscA.level" value="42"/>
+    <PARAM id="oscB.level" value="18"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="820"/>
+    <PARAM id="filter.resonance" value="1.1"/>
+    <PARAM id="ampEnv.attack" value="8"/>
+    <PARAM id="ampEnv.decay" value="270"/>
+    <PARAM id="ampEnv.sustain" value="63"/>
+    <PARAM id="ampEnv.release" value="190"/>
+    <PARAM id="oscA.expandedWave" value="1"/>
+    <PARAM id="oscB.waveform" value="2"/>
+    <PARAM id="oscB.semitone" value="-12"/>
+    <PARAM id="oscA.pulseWidth" value="34"/>
+    <PARAM id="route1.source" value="1"/>
+    <PARAM id="route1.expandedDestination" value="1"/>
+    <PARAM id="route1.amount" value="8"/>
+    <PARAM id="lfo1.waveform" value="1"/>
+    <PARAM id="lfo1.rate" value="0.88"/>
+    <PARAM id="fx.delay.enabled" value="1"/>
+    <PARAM id="fx.delay.mix" value="9"/>
+    <PARAM id="fx.delay.feedback" value="27"/>
+    <PARAM id="fx.delay.mode" value="1"/>
+    <PARAM id="fx.delay.time" value="245"/>
+    <TARGET macro="1" id="route1.amount" start="8" end="18"/>
+    <TARGET macro="2" id="filter.cutoff" start="820" end="1271"/>
+    <TARGET macro="3" id="fx.delay.mix" start="9" end="17"/>
+    <TARGET macro="6" id="ampEnv.attack" start="8" end="13.6"/>
+    <TARGET macro="7" id="ampEnv.release" start="190" end="269.8"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000000b" name="Event Horizon" category="Pads" note="55" tags="sustained, chord" description="Wide cinematic saws with a high octave shimmer.">
+    <PARAM id="oscA.level" value="38"/>
+    <PARAM id="oscB.level" value="27"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="3200"/>
+    <PARAM id="filter.resonance" value="0.72"/>
+    <PARAM id="ampEnv.attack" value="270"/>
+    <PARAM id="ampEnv.decay" value="780"/>
+    <PARAM id="ampEnv.sustain" value="73"/>
+    <PARAM id="ampEnv.release" value="1050"/>
+    <PARAM id="oscA.waveform" value="1"/>
+    <PARAM id="oscB.waveform" value="1"/>
+    <PARAM id="oscB.semitone" value="12"/>
+    <PARAM id="oscA.unisonCount" value="4"/>
+    <PARAM id="oscA.unisonDetune" value="17"/>
+    <PARAM id="oscA.unisonSpread" value="65"/>
+    <PARAM id="oscA.unisonBlend" value="70"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="23"/>
+    <PARAM id="fx.reverb.decay" value="2.9"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <TARGET macro="2" id="filter.cutoff" start="3200" end="4960"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="23" end="32"/>
+    <TARGET macro="4" id="oscA.unisonSpread" start="65" end="92"/>
+    <TARGET macro="6" id="ampEnv.attack" start="270" end="459"/>
+    <TARGET macro="7" id="ampEnv.release" start="1050" end="1491"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000000c" name="Polar Drift" category="Pads" note="55" tags="sustained, chord" description="Additive organ chords with slow filter drift.">
+    <PARAM id="oscA.level" value="36"/>
+    <PARAM id="oscB.level" value="20"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="2650"/>
+    <PARAM id="filter.resonance" value="1"/>
+    <PARAM id="ampEnv.attack" value="410"/>
+    <PARAM id="ampEnv.decay" value="960"/>
+    <PARAM id="ampEnv.sustain" value="73"/>
+    <PARAM id="ampEnv.release" value="1300"/>
+    <PARAM id="oscA.expandedWave" value="3"/>
+    <PARAM id="oscB.waveform" value="3"/>
+    <PARAM id="oscA.organBlend" value="48"/>
+    <PARAM id="route2.source" value="2"/>
+    <PARAM id="route2.destination" value="1"/>
+    <PARAM id="route2.amount" value="15"/>
+    <PARAM id="lfo2.waveform" value="0"/>
+    <PARAM id="lfo2.rate" value="0.19"/>
+    <PARAM id="fx.chorus.enabled" value="1"/>
+    <PARAM id="fx.chorus.mix" value="23"/>
+    <PARAM id="fx.chorus.width" value="74"/>
+    <PARAM id="fx.chorus.depth" value="2.5"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="21"/>
+    <PARAM id="fx.reverb.decay" value="2.9"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <PARAM id="fx.eq.enabled" value="1"/>
+    <PARAM id="fx.eq.band5.enabled" value="1"/>
+    <PARAM id="fx.eq.band5.type" value="2"/>
+    <PARAM id="fx.eq.band5.frequency" value="5300"/>
+    <PARAM id="fx.eq.band5.gain" value="2.5"/>
+    <PARAM id="fx.eq.band5.q" value="1"/>
+    <TARGET macro="0" id="oscA.organBlend" start="48" end="66"/>
+    <TARGET macro="1" id="route2.amount" start="15" end="24"/>
+    <TARGET macro="2" id="filter.cutoff" start="2650" end="4107.5"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="21" end="30"/>
+    <TARGET macro="4" id="fx.chorus.width" start="74" end="94"/>
+    <TARGET macro="6" id="ampEnv.attack" start="410" end="697"/>
+    <TARGET macro="7" id="ampEnv.release" start="1300" end="1846"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000000d" name="Afterglow" category="Pads" note="55" tags="sustained, chord" description="Warm triangle chords with a soft detuned saw halo.">
+    <PARAM id="oscA.level" value="42"/>
+    <PARAM id="oscB.level" value="16"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="1280"/>
+    <PARAM id="filter.resonance" value="0.75"/>
+    <PARAM id="ampEnv.attack" value="220"/>
+    <PARAM id="ampEnv.decay" value="1050"/>
+    <PARAM id="ampEnv.sustain" value="71"/>
+    <PARAM id="ampEnv.release" value="1040"/>
+    <PARAM id="oscA.waveform" value="3"/>
+    <PARAM id="oscB.waveform" value="1"/>
+    <PARAM id="oscA.unisonCount" value="2"/>
+    <PARAM id="oscA.unisonDetune" value="17"/>
+    <PARAM id="oscA.unisonSpread" value="65"/>
+    <PARAM id="oscA.unisonBlend" value="70"/>
+    <PARAM id="fx.chorus.enabled" value="1"/>
+    <PARAM id="fx.chorus.mix" value="25"/>
+    <PARAM id="fx.chorus.width" value="74"/>
+    <PARAM id="fx.chorus.depth" value="2.5"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="22"/>
+    <PARAM id="fx.reverb.decay" value="2.9"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <PARAM id="fx.eq.enabled" value="1"/>
+    <PARAM id="fx.eq.band2.enabled" value="1"/>
+    <PARAM id="fx.eq.band2.type" value="1"/>
+    <PARAM id="fx.eq.band2.frequency" value="190"/>
+    <PARAM id="fx.eq.band2.gain" value="2"/>
+    <PARAM id="fx.eq.band2.q" value="1"/>
+    <TARGET macro="2" id="filter.cutoff" start="1280" end="1984"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="22" end="31"/>
+    <TARGET macro="4" id="oscA.unisonSpread" start="65" end="92"/>
+    <TARGET macro="4" id="fx.chorus.width" start="74" end="94"/>
+    <TARGET macro="6" id="ampEnv.attack" start="220" end="374"/>
+    <TARGET macro="7" id="ampEnv.release" start="1040" end="1476.8"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000000e" name="Glacial Veil" category="Pads" note="55" tags="sustained, chord" description="Slow pulse-width movement above a soft sine bed.">
+    <PARAM id="oscA.level" value="34"/>
+    <PARAM id="oscB.level" value="25"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="2850"/>
+    <PARAM id="filter.resonance" value="0.82"/>
+    <PARAM id="ampEnv.attack" value="550"/>
+    <PARAM id="ampEnv.decay" value="1300"/>
+    <PARAM id="ampEnv.sustain" value="68"/>
+    <PARAM id="ampEnv.release" value="1580"/>
+    <PARAM id="oscA.expandedWave" value="1"/>
+    <PARAM id="oscB.waveform" value="0"/>
+    <PARAM id="noise.type" value="1"/>
+    <PARAM id="noise.level" value="4"/>
+    <PARAM id="oscA.pulseWidth" value="43"/>
+    <PARAM id="route1.source" value="1"/>
+    <PARAM id="route1.expandedDestination" value="1"/>
+    <PARAM id="route1.amount" value="19"/>
+    <PARAM id="lfo1.waveform" value="1"/>
+    <PARAM id="lfo1.rate" value="0.27"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="27"/>
+    <PARAM id="fx.reverb.decay" value="2.9"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <TARGET macro="1" id="route1.amount" start="19" end="29"/>
+    <TARGET macro="2" id="filter.cutoff" start="2850" end="4417.5"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="27" end="36"/>
+    <TARGET macro="5" id="noise.level" start="4" end="2.6"/>
+    <TARGET macro="6" id="ampEnv.attack" start="550" end="935"/>
+    <TARGET macro="7" id="ampEnv.release" start="1580" end="2243.6"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000000f" name="Silicate Sky" category="Pads" note="55" tags="sustained, chord" description="Folded sine harmonics fade into a broad triangle field.">
+    <PARAM id="oscA.level" value="36"/>
+    <PARAM id="oscB.level" value="19"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="3650"/>
+    <PARAM id="filter.resonance" value="0.9"/>
+    <PARAM id="ampEnv.attack" value="440"/>
+    <PARAM id="ampEnv.decay" value="810"/>
+    <PARAM id="ampEnv.sustain" value="66"/>
+    <PARAM id="ampEnv.release" value="1050"/>
+    <PARAM id="oscA.expandedWave" value="2"/>
+    <PARAM id="oscB.waveform" value="3"/>
+    <PARAM id="oscA.foldDrive" value="1.9"/>
+    <PARAM id="oscA.unisonCount" value="3"/>
+    <PARAM id="oscA.unisonDetune" value="17"/>
+    <PARAM id="oscA.unisonSpread" value="65"/>
+    <PARAM id="oscA.unisonBlend" value="70"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="20"/>
+    <PARAM id="fx.reverb.decay" value="2.9"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <PARAM id="fx.eq.enabled" value="1"/>
+    <PARAM id="fx.eq.band3.enabled" value="1"/>
+    <PARAM id="fx.eq.band3.frequency" value="430"/>
+    <PARAM id="fx.eq.band3.gain" value="-4"/>
+    <TARGET macro="0" id="oscA.foldDrive" start="1.9" end="2.55"/>
+    <TARGET macro="2" id="filter.cutoff" start="3650" end="5657.5"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="20" end="29"/>
+    <TARGET macro="4" id="oscA.unisonSpread" start="65" end="92"/>
+    <TARGET macro="5" id="fx.eq.band3.gain" start="-4" end="-6"/>
+    <TARGET macro="6" id="ampEnv.attack" start="440" end="748"/>
+    <TARGET macro="7" id="ampEnv.release" start="1050" end="1491"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000010" name="Amber Strata" category="Pads" note="55" tags="sustained, chord" description="Dark layered saw and organ chords with a wide chorus.">
+    <PARAM id="oscA.level" value="34"/>
+    <PARAM id="oscB.level" value="25"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="1730"/>
+    <PARAM id="filter.resonance" value="0.77"/>
+    <PARAM id="ampEnv.attack" value="360"/>
+    <PARAM id="ampEnv.decay" value="960"/>
+    <PARAM id="ampEnv.sustain" value="79"/>
+    <PARAM id="ampEnv.release" value="1240"/>
+    <PARAM id="oscA.waveform" value="1"/>
+    <PARAM id="oscB.expandedWave" value="3"/>
+    <PARAM id="oscB.organBlend" value="20"/>
+    <PARAM id="fx.chorus.enabled" value="1"/>
+    <PARAM id="fx.chorus.mix" value="34"/>
+    <PARAM id="fx.chorus.width" value="74"/>
+    <PARAM id="fx.chorus.depth" value="2.5"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="17"/>
+    <PARAM id="fx.reverb.decay" value="2.9"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <TARGET macro="0" id="oscB.organBlend" start="20" end="38"/>
+    <TARGET macro="2" id="filter.cutoff" start="1730" end="2681.5"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="17" end="26"/>
+    <TARGET macro="4" id="fx.chorus.width" start="74" end="94"/>
+    <TARGET macro="6" id="ampEnv.attack" start="360" end="612"/>
+    <TARGET macro="7" id="ampEnv.release" start="1240" end="1760.8"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000011" name="Moonlit Glass" category="Pads" note="55" tags="sustained, chord" description="Slow sine pad with a high breath of modulated pulse.">
+    <PARAM id="oscA.level" value="48"/>
+    <PARAM id="oscB.level" value="14"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="4200"/>
+    <PARAM id="filter.resonance" value="0.72"/>
+    <PARAM id="ampEnv.attack" value="670"/>
+    <PARAM id="ampEnv.decay" value="1100"/>
+    <PARAM id="ampEnv.sustain" value="66"/>
+    <PARAM id="ampEnv.release" value="1430"/>
+    <PARAM id="oscA.waveform" value="0"/>
+    <PARAM id="oscB.expandedWave" value="1"/>
+    <PARAM id="oscB.semitone" value="12"/>
+    <PARAM id="oscB.pulseWidth" value="43"/>
+    <PARAM id="route1.source" value="1"/>
+    <PARAM id="route1.expandedDestination" value="2"/>
+    <PARAM id="route1.amount" value="12"/>
+    <PARAM id="lfo1.waveform" value="1"/>
+    <PARAM id="lfo1.rate" value="0.27"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="24"/>
+    <PARAM id="fx.reverb.decay" value="2.9"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <PARAM id="fx.delay.enabled" value="1"/>
+    <PARAM id="fx.delay.mix" value="10"/>
+    <PARAM id="fx.delay.feedback" value="27"/>
+    <PARAM id="fx.delay.mode" value="1"/>
+    <PARAM id="fx.delay.time" value="245"/>
+    <TARGET macro="1" id="route1.amount" start="12" end="22"/>
+    <TARGET macro="2" id="filter.cutoff" start="4200" end="6510"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="24" end="33"/>
+    <TARGET macro="3" id="fx.delay.mix" start="10" end="18"/>
+    <TARGET macro="6" id="ampEnv.attack" start="670" end="1139"/>
+    <TARGET macro="7" id="ampEnv.release" start="1430" end="2030.6"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000012" name="Hollow Aurora" category="Pads" note="55" tags="sustained, chord" description="Hollow square and triangle pad with stereo flutter.">
+    <PARAM id="oscA.level" value="31"/>
+    <PARAM id="oscB.level" value="23"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="2050"/>
+    <PARAM id="filter.resonance" value="1.24"/>
+    <PARAM id="ampEnv.attack" value="380"/>
+    <PARAM id="ampEnv.decay" value="830"/>
+    <PARAM id="ampEnv.sustain" value="70"/>
+    <PARAM id="ampEnv.release" value="1340"/>
+    <PARAM id="oscA.waveform" value="2"/>
+    <PARAM id="oscB.waveform" value="3"/>
+    <PARAM id="oscA.unisonCount" value="3"/>
+    <PARAM id="oscA.unisonDetune" value="17"/>
+    <PARAM id="oscA.unisonSpread" value="65"/>
+    <PARAM id="oscA.unisonBlend" value="70"/>
+    <PARAM id="route2.source" value="2"/>
+    <PARAM id="route2.destination" value="1"/>
+    <PARAM id="route2.amount" value="9"/>
+    <PARAM id="lfo2.waveform" value="0"/>
+    <PARAM id="lfo2.rate" value="0.19"/>
+    <PARAM id="fx.chorus.enabled" value="1"/>
+    <PARAM id="fx.chorus.mix" value="21"/>
+    <PARAM id="fx.chorus.width" value="74"/>
+    <PARAM id="fx.chorus.depth" value="2.5"/>
+    <TARGET macro="1" id="route2.amount" start="9" end="18"/>
+    <TARGET macro="2" id="filter.cutoff" start="2050" end="3177.5"/>
+    <TARGET macro="4" id="oscA.unisonSpread" start="65" end="92"/>
+    <TARGET macro="4" id="fx.chorus.width" start="74" end="94"/>
+    <TARGET macro="6" id="ampEnv.attack" start="380" end="646"/>
+    <TARGET macro="7" id="ampEnv.release" start="1340" end="1902.8"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000013" name="Ionic Clouds" category="Pads" note="55" tags="sustained, chord" description="Warm organ harmonics under a softly folded upper fifth.">
+    <PARAM id="oscA.level" value="35"/>
+    <PARAM id="oscB.level" value="16"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="3500"/>
+    <PARAM id="filter.resonance" value="0.83"/>
+    <PARAM id="ampEnv.attack" value="310"/>
+    <PARAM id="ampEnv.decay" value="670"/>
+    <PARAM id="ampEnv.sustain" value="78"/>
+    <PARAM id="ampEnv.release" value="1180"/>
+    <PARAM id="oscA.expandedWave" value="3"/>
+    <PARAM id="oscB.expandedWave" value="2"/>
+    <PARAM id="oscB.semitone" value="7"/>
+    <PARAM id="oscB.foldDrive" value="1.5"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="21"/>
+    <PARAM id="fx.reverb.decay" value="2.9"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <PARAM id="fx.delay.enabled" value="1"/>
+    <PARAM id="fx.delay.mix" value="12"/>
+    <PARAM id="fx.delay.feedback" value="27"/>
+    <PARAM id="fx.delay.mode" value="1"/>
+    <PARAM id="fx.delay.time" value="245"/>
+    <PARAM id="fx.eq.enabled" value="1"/>
+    <PARAM id="fx.eq.band3.enabled" value="1"/>
+    <PARAM id="fx.eq.band3.type" value="5"/>
+    <PARAM id="fx.eq.band3.frequency" value="920"/>
+    <PARAM id="fx.eq.band3.gain" value="0"/>
+    <PARAM id="fx.eq.band3.q" value="4"/>
+    <TARGET macro="0" id="oscB.foldDrive" start="1.5" end="2.15"/>
+    <TARGET macro="2" id="filter.cutoff" start="3500" end="5425"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="21" end="30"/>
+    <TARGET macro="3" id="fx.delay.mix" start="12" end="20"/>
+    <TARGET macro="6" id="ampEnv.attack" start="310" end="527"/>
+    <TARGET macro="7" id="ampEnv.release" start="1180" end="1675.6"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000014" name="Distant Fault" category="Pads" note="55" tags="sustained, chord" description="Dark slow pad with a low saw shadow and pink-noise air.">
+    <PARAM id="oscA.level" value="40"/>
+    <PARAM id="oscB.level" value="17"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="1170"/>
+    <PARAM id="filter.resonance" value="1.05"/>
+    <PARAM id="ampEnv.attack" value="530"/>
+    <PARAM id="ampEnv.decay" value="1110"/>
+    <PARAM id="ampEnv.sustain" value="67"/>
+    <PARAM id="ampEnv.release" value="1510"/>
+    <PARAM id="oscA.waveform" value="3"/>
+    <PARAM id="oscB.waveform" value="1"/>
+    <PARAM id="oscB.semitone" value="-12"/>
+    <PARAM id="noise.type" value="1"/>
+    <PARAM id="noise.level" value="7"/>
+    <PARAM id="route2.source" value="2"/>
+    <PARAM id="route2.destination" value="1"/>
+    <PARAM id="route2.amount" value="13"/>
+    <PARAM id="lfo2.waveform" value="0"/>
+    <PARAM id="lfo2.rate" value="0.19"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="24"/>
+    <PARAM id="fx.reverb.decay" value="2.9"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <TARGET macro="1" id="route2.amount" start="13" end="22"/>
+    <TARGET macro="2" id="filter.cutoff" start="1170" end="1813.5"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="24" end="33"/>
+    <TARGET macro="5" id="noise.level" start="7" end="4.55"/>
+    <TARGET macro="6" id="ampEnv.attack" start="530" end="901"/>
+    <TARGET macro="7" id="ampEnv.release" start="1510" end="2144.2"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000015" name="Solar Flare" category="Leads" note="67" tags="melodic, solo" description="Bright unison saw lead with a crisp upper octave.">
+    <PARAM id="oscA.level" value="47"/>
+    <PARAM id="oscB.level" value="22"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="5100"/>
+    <PARAM id="filter.resonance" value="0.8"/>
+    <PARAM id="ampEnv.attack" value="11"/>
+    <PARAM id="ampEnv.decay" value="210"/>
+    <PARAM id="ampEnv.sustain" value="77"/>
+    <PARAM id="ampEnv.release" value="244"/>
+    <PARAM id="oscA.waveform" value="1"/>
+    <PARAM id="oscB.waveform" value="1"/>
+    <PARAM id="oscB.semitone" value="12"/>
+    <PARAM id="oscA.unisonCount" value="4"/>
+    <PARAM id="oscA.unisonDetune" value="12"/>
+    <PARAM id="oscA.unisonSpread" value="65"/>
+    <PARAM id="oscA.unisonBlend" value="70"/>
+    <PARAM id="fx.delay.enabled" value="1"/>
+    <PARAM id="fx.delay.mix" value="13"/>
+    <PARAM id="fx.delay.feedback" value="27"/>
+    <PARAM id="fx.delay.mode" value="1"/>
+    <PARAM id="fx.delay.time" value="245"/>
+    <PARAM id="fx.eq.enabled" value="1"/>
+    <PARAM id="fx.eq.band4.enabled" value="1"/>
+    <PARAM id="fx.eq.band4.type" value="0"/>
+    <PARAM id="fx.eq.band4.frequency" value="2400"/>
+    <PARAM id="fx.eq.band4.gain" value="2"/>
+    <PARAM id="fx.eq.band4.q" value="1.2"/>
+    <TARGET macro="2" id="filter.cutoff" start="5100" end="7905"/>
+    <TARGET macro="3" id="fx.delay.mix" start="13" end="21"/>
+    <TARGET macro="4" id="oscA.unisonSpread" start="65" end="92"/>
+    <TARGET macro="6" id="ampEnv.attack" start="11" end="18.7"/>
+    <TARGET macro="7" id="ampEnv.release" start="244" end="346.48"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000016" name="Prism" category="Leads" note="67" tags="melodic, solo" description="Folded digital lead with a moving pulse edge.">
+    <PARAM id="oscA.level" value="44"/>
+    <PARAM id="oscB.level" value="16"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="4800"/>
+    <PARAM id="filter.resonance" value="1.05"/>
+    <PARAM id="ampEnv.attack" value="13"/>
+    <PARAM id="ampEnv.decay" value="230"/>
+    <PARAM id="ampEnv.sustain" value="69"/>
+    <PARAM id="ampEnv.release" value="282"/>
+    <PARAM id="oscA.expandedWave" value="2"/>
+    <PARAM id="oscB.expandedWave" value="1"/>
+    <PARAM id="oscA.foldDrive" value="2.4"/>
+    <PARAM id="oscB.pulseWidth" value="43"/>
+    <PARAM id="route1.source" value="1"/>
+    <PARAM id="route1.expandedDestination" value="2"/>
+    <PARAM id="route1.amount" value="18"/>
+    <PARAM id="lfo1.waveform" value="1"/>
+    <PARAM id="lfo1.rate" value="0.88"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="13"/>
+    <PARAM id="fx.reverb.decay" value="1.55"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <PARAM id="fx.eq.enabled" value="1"/>
+    <PARAM id="fx.eq.band3.enabled" value="1"/>
+    <PARAM id="fx.eq.band3.frequency" value="2050"/>
+    <PARAM id="fx.eq.band3.gain" value="3"/>
+    <TARGET macro="0" id="oscA.foldDrive" start="2.4" end="3.05"/>
+    <TARGET macro="1" id="route1.amount" start="18" end="28"/>
+    <TARGET macro="2" id="filter.cutoff" start="4800" end="7440"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="13" end="22"/>
+    <TARGET macro="5" id="fx.eq.band3.gain" start="3" end="5"/>
+    <TARGET macro="6" id="ampEnv.attack" start="13" end="22.1"/>
+    <TARGET macro="7" id="ampEnv.release" start="282" end="400.44"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000017" name="Arc Beacon" category="Leads" note="67" tags="melodic, solo" description="Brassy square and saw with a quick filter lift.">
+    <PARAM id="oscA.level" value="46"/>
+    <PARAM id="oscB.level" value="20"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="3000"/>
+    <PARAM id="filter.resonance" value="1.35"/>
+    <PARAM id="ampEnv.attack" value="6"/>
+    <PARAM id="ampEnv.decay" value="200"/>
+    <PARAM id="ampEnv.sustain" value="76"/>
+    <PARAM id="ampEnv.release" value="192"/>
+    <PARAM id="oscA.waveform" value="2"/>
+    <PARAM id="oscB.waveform" value="1"/>
+    <PARAM id="filter.depth" value="1.4"/>
+    <PARAM id="filterEnv.decay" value="144"/>
+    <PARAM id="fx.distortion.enabled" value="1"/>
+    <PARAM id="fx.distortion.drive" value="7"/>
+    <PARAM id="fx.distortion.mix" value="25"/>
+    <PARAM id="fx.distortion.output" value="-3"/>
+    <TARGET macro="0" id="fx.distortion.drive" start="7" end="12"/>
+    <TARGET macro="2" id="filter.cutoff" start="3000" end="4650"/>
+    <TARGET macro="7" id="ampEnv.release" start="192" end="272.64"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000018" name="Lumen Thread" category="Leads" note="67" tags="melodic, solo" description="Smooth sine centre with folded harmonics an octave up.">
+    <PARAM id="oscA.level" value="45"/>
+    <PARAM id="oscB.level" value="17"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="5900"/>
+    <PARAM id="filter.resonance" value="0.75"/>
+    <PARAM id="ampEnv.attack" value="19"/>
+    <PARAM id="ampEnv.decay" value="320"/>
+    <PARAM id="ampEnv.sustain" value="72"/>
+    <PARAM id="ampEnv.release" value="240"/>
+    <PARAM id="oscA.waveform" value="0"/>
+    <PARAM id="oscB.expandedWave" value="2"/>
+    <PARAM id="oscB.semitone" value="12"/>
+    <PARAM id="oscB.foldDrive" value="2"/>
+    <PARAM id="fx.delay.enabled" value="1"/>
+    <PARAM id="fx.delay.mix" value="17"/>
+    <PARAM id="fx.delay.feedback" value="27"/>
+    <PARAM id="fx.delay.mode" value="1"/>
+    <PARAM id="fx.delay.time" value="245"/>
+    <TARGET macro="0" id="oscB.foldDrive" start="2" end="2.65"/>
+    <TARGET macro="2" id="filter.cutoff" start="5900" end="9145"/>
+    <TARGET macro="3" id="fx.delay.mix" start="17" end="25"/>
+    <TARGET macro="6" id="ampEnv.attack" start="19" end="32.3"/>
+    <TARGET macro="7" id="ampEnv.release" start="240" end="340.8"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000019" name="High Current" category="Leads" note="67" tags="melodic, solo" description="Assertive pulse lead with triangle-LFO duty drift.">
+    <PARAM id="oscA.level" value="44"/>
+    <PARAM id="oscB.level" value="16"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="4100"/>
+    <PARAM id="filter.resonance" value="1.14"/>
+    <PARAM id="ampEnv.attack" value="8"/>
+    <PARAM id="ampEnv.decay" value="264"/>
+    <PARAM id="ampEnv.sustain" value="72"/>
+    <PARAM id="ampEnv.release" value="194"/>
+    <PARAM id="oscA.expandedWave" value="1"/>
+    <PARAM id="oscB.waveform" value="2"/>
+    <PARAM id="oscA.pulseWidth" value="43"/>
+    <PARAM id="route1.source" value="1"/>
+    <PARAM id="route1.expandedDestination" value="1"/>
+    <PARAM id="route1.amount" value="20"/>
+    <PARAM id="lfo1.waveform" value="1"/>
+    <PARAM id="lfo1.rate" value="0.88"/>
+    <PARAM id="fx.chorus.enabled" value="1"/>
+    <PARAM id="fx.chorus.mix" value="14"/>
+    <PARAM id="fx.chorus.width" value="74"/>
+    <PARAM id="fx.chorus.depth" value="2.5"/>
+    <TARGET macro="1" id="route1.amount" start="20" end="30"/>
+    <TARGET macro="2" id="filter.cutoff" start="4100" end="6355"/>
+    <TARGET macro="4" id="fx.chorus.width" start="74" end="94"/>
+    <TARGET macro="6" id="ampEnv.attack" start="8" end="13.6"/>
+    <TARGET macro="7" id="ampEnv.release" start="194" end="275.48"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000001a" name="Meteor Reed" category="Leads" note="67" tags="melodic, solo" description="Organ reed lead with a square lower octave.">
+    <PARAM id="oscA.level" value="43"/>
+    <PARAM id="oscB.level" value="15"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="3500"/>
+    <PARAM id="filter.resonance" value="0.98"/>
+    <PARAM id="ampEnv.attack" value="16"/>
+    <PARAM id="ampEnv.decay" value="263"/>
+    <PARAM id="ampEnv.sustain" value="73"/>
+    <PARAM id="ampEnv.release" value="226"/>
+    <PARAM id="oscA.expandedWave" value="3"/>
+    <PARAM id="oscB.waveform" value="2"/>
+    <PARAM id="oscB.semitone" value="-12"/>
+    <PARAM id="oscA.organBlend" value="68"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="12"/>
+    <PARAM id="fx.reverb.decay" value="1.55"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <TARGET macro="0" id="oscA.organBlend" start="68" end="86"/>
+    <TARGET macro="2" id="filter.cutoff" start="3500" end="5425"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="12" end="21"/>
+    <TARGET macro="6" id="ampEnv.attack" start="16" end="27.2"/>
+    <TARGET macro="7" id="ampEnv.release" start="226" end="320.92"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000001b" name="Quasar Line" category="Leads" note="67" tags="melodic, solo" description="Swept saw lead with a sustained rounded fifth.">
+    <PARAM id="oscA.level" value="41"/>
+    <PARAM id="oscB.level" value="24"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="2650"/>
+    <PARAM id="filter.resonance" value="1.1"/>
+    <PARAM id="ampEnv.attack" value="29"/>
+    <PARAM id="ampEnv.decay" value="300"/>
+    <PARAM id="ampEnv.sustain" value="68"/>
+    <PARAM id="ampEnv.release" value="330"/>
+    <PARAM id="oscA.waveform" value="1"/>
+    <PARAM id="oscB.waveform" value="3"/>
+    <PARAM id="oscB.semitone" value="7"/>
+    <PARAM id="route2.source" value="2"/>
+    <PARAM id="route2.destination" value="1"/>
+    <PARAM id="route2.amount" value="13"/>
+    <PARAM id="lfo2.waveform" value="0"/>
+    <PARAM id="lfo2.rate" value="0.56"/>
+    <PARAM id="fx.delay.enabled" value="1"/>
+    <PARAM id="fx.delay.mix" value="16"/>
+    <PARAM id="fx.delay.feedback" value="27"/>
+    <PARAM id="fx.delay.mode" value="1"/>
+    <PARAM id="fx.delay.time" value="245"/>
+    <TARGET macro="1" id="route2.amount" start="13" end="22"/>
+    <TARGET macro="2" id="filter.cutoff" start="2650" end="4107.5"/>
+    <TARGET macro="3" id="fx.delay.mix" start="16" end="24"/>
+    <TARGET macro="6" id="ampEnv.attack" start="29" end="49.3"/>
+    <TARGET macro="7" id="ampEnv.release" start="330" end="468.6"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000001c" name="Silver Apex" category="Leads" note="67" tags="melodic, solo" description="Fine high folded-sine lead with restrained saturation.">
+    <PARAM id="oscA.level" value="42"/>
+    <PARAM id="oscB.level" value="19"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="6800"/>
+    <PARAM id="filter.resonance" value="0.78"/>
+    <PARAM id="ampEnv.attack" value="7"/>
+    <PARAM id="ampEnv.decay" value="190"/>
+    <PARAM id="ampEnv.sustain" value="67"/>
+    <PARAM id="ampEnv.release" value="185"/>
+    <PARAM id="oscA.expandedWave" value="2"/>
+    <PARAM id="oscB.waveform" value="0"/>
+    <PARAM id="oscA.foldDrive" value="2.9"/>
+    <PARAM id="fx.distortion.enabled" value="1"/>
+    <PARAM id="fx.distortion.drive" value="11"/>
+    <PARAM id="fx.distortion.mix" value="25"/>
+    <PARAM id="fx.distortion.output" value="-3"/>
+    <PARAM id="fx.distortion.postLpEnabled" value="1"/>
+    <PARAM id="fx.distortion.postLpHz" value="8500"/>
+    <TARGET macro="0" id="oscA.foldDrive" start="2.9" end="3.55"/>
+    <TARGET macro="0" id="fx.distortion.drive" start="11" end="16"/>
+    <TARGET macro="2" id="filter.cutoff" start="6800" end="10540"/>
+    <TARGET macro="6" id="ampEnv.attack" start="7" end="11.9"/>
+    <TARGET macro="7" id="ampEnv.release" start="185" end="262.7"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000001d" name="Glass Circuit" category="Plucks" note="60" tags="short, transient" description="Bright glass pluck with a short folded spark.">
+    <PARAM id="oscA.level" value="43"/>
+    <PARAM id="oscB.level" value="17"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="5600"/>
+    <PARAM id="filter.resonance" value="1"/>
+    <PARAM id="ampEnv.attack" value="3"/>
+    <PARAM id="ampEnv.decay" value="285"/>
+    <PARAM id="ampEnv.sustain" value="5"/>
+    <PARAM id="ampEnv.release" value="230"/>
+    <PARAM id="oscA.waveform" value="3"/>
+    <PARAM id="oscB.expandedWave" value="2"/>
+    <PARAM id="oscB.semitone" value="12"/>
+    <PARAM id="oscB.foldDrive" value="2.3"/>
+    <PARAM id="fx.delay.enabled" value="1"/>
+    <PARAM id="fx.delay.mix" value="12"/>
+    <PARAM id="fx.delay.feedback" value="27"/>
+    <PARAM id="fx.delay.mode" value="1"/>
+    <PARAM id="fx.delay.time" value="245"/>
+    <TARGET macro="0" id="oscB.foldDrive" start="2.3" end="2.95"/>
+    <TARGET macro="2" id="filter.cutoff" start="5600" end="8680"/>
+    <TARGET macro="3" id="fx.delay.mix" start="12" end="20"/>
+    <TARGET macro="7" id="ampEnv.release" start="230" end="326.6"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000001e" name="Quartz Pin" category="Plucks" note="60" tags="short, transient" description="Tight pulse pluck with a resonant opening tick.">
+    <PARAM id="oscA.level" value="40"/>
+    <PARAM id="oscB.level" value="18"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="1130"/>
+    <PARAM id="filter.resonance" value="1.7"/>
+    <PARAM id="ampEnv.attack" value="2"/>
+    <PARAM id="ampEnv.decay" value="172"/>
+    <PARAM id="ampEnv.sustain" value="0"/>
+    <PARAM id="ampEnv.release" value="153"/>
+    <PARAM id="oscA.expandedWave" value="1"/>
+    <PARAM id="oscB.waveform" value="3"/>
+    <PARAM id="filter.depth" value="3.1"/>
+    <PARAM id="filterEnv.decay" value="123.8"/>
+    <PARAM id="oscA.pulseWidth" value="43"/>
+    <PARAM id="route1.source" value="1"/>
+    <PARAM id="route1.expandedDestination" value="1"/>
+    <PARAM id="route1.amount" value="7"/>
+    <PARAM id="lfo1.waveform" value="1"/>
+    <PARAM id="lfo1.rate" value="0.88"/>
+    <TARGET macro="1" id="route1.amount" start="7" end="17"/>
+    <TARGET macro="2" id="filter.cutoff" start="1130" end="1751.5"/>
+    <TARGET macro="7" id="ampEnv.release" start="153" end="217.26"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000001f" name="Bamboo Steps" category="Plucks" note="60" tags="short, transient" description="Muted hollow square and octave sine pluck.">
+    <PARAM id="oscA.level" value="39"/>
+    <PARAM id="oscB.level" value="23"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="940"/>
+    <PARAM id="filter.resonance" value="1.1"/>
+    <PARAM id="ampEnv.attack" value="3"/>
+    <PARAM id="ampEnv.decay" value="213"/>
+    <PARAM id="ampEnv.sustain" value="0"/>
+    <PARAM id="ampEnv.release" value="175"/>
+    <PARAM id="oscA.waveform" value="2"/>
+    <PARAM id="oscB.waveform" value="0"/>
+    <PARAM id="oscB.semitone" value="12"/>
+    <PARAM id="filter.depth" value="1.9"/>
+    <PARAM id="filterEnv.decay" value="153.4"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="11"/>
+    <PARAM id="fx.reverb.decay" value="1.55"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <TARGET macro="2" id="filter.cutoff" start="940" end="1457"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="11" end="20"/>
+    <TARGET macro="7" id="ampEnv.release" start="175" end="248.5"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000020" name="Facet Drop" category="Plucks" note="60" tags="short, transient" description="Short metallic folded pluck with a high saw overtone.">
+    <PARAM id="oscA.level" value="40"/>
+    <PARAM id="oscB.level" value="14"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="2410"/>
+    <PARAM id="filter.resonance" value="1.4"/>
+    <PARAM id="ampEnv.attack" value="2"/>
+    <PARAM id="ampEnv.decay" value="158"/>
+    <PARAM id="ampEnv.sustain" value="3"/>
+    <PARAM id="ampEnv.release" value="178"/>
+    <PARAM id="oscA.expandedWave" value="2"/>
+    <PARAM id="oscB.waveform" value="1"/>
+    <PARAM id="oscB.semitone" value="7"/>
+    <PARAM id="oscA.foldDrive" value="2.7"/>
+    <PARAM id="fx.eq.enabled" value="1"/>
+    <PARAM id="fx.eq.band3.enabled" value="1"/>
+    <PARAM id="fx.eq.band3.frequency" value="430"/>
+    <PARAM id="fx.eq.band3.gain" value="-4"/>
+    <TARGET macro="0" id="oscA.foldDrive" start="2.7" end="3.35"/>
+    <TARGET macro="2" id="filter.cutoff" start="2410" end="3735.5"/>
+    <TARGET macro="5" id="fx.eq.band3.gain" start="-4" end="-6"/>
+    <TARGET macro="7" id="ampEnv.release" start="178" end="252.76"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000021" name="Echo Kernel" category="Plucks" note="60" tags="short, transient" description="Round sine pluck with tempo-locked ping-pong repeats.">
+    <PARAM id="oscA.level" value="47"/>
+    <PARAM id="oscB.level" value="20"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="3700"/>
+    <PARAM id="filter.resonance" value="0.83"/>
+    <PARAM id="ampEnv.attack" value="5"/>
+    <PARAM id="ampEnv.decay" value="240"/>
+    <PARAM id="ampEnv.sustain" value="2"/>
+    <PARAM id="ampEnv.release" value="204"/>
+    <PARAM id="oscA.waveform" value="0"/>
+    <PARAM id="oscB.waveform" value="3"/>
+    <PARAM id="oscB.semitone" value="12"/>
+    <PARAM id="fx.delay.enabled" value="1"/>
+    <PARAM id="fx.delay.mix" value="24"/>
+    <PARAM id="fx.delay.feedback" value="27"/>
+    <PARAM id="fx.delay.mode" value="1"/>
+    <PARAM id="fx.delay.time" value="245"/>
+    <PARAM id="fx.delay.clock" value="1"/>
+    <PARAM id="fx.delay.division" value="9"/>
+    <TARGET macro="2" id="filter.cutoff" start="3700" end="5735"/>
+    <TARGET macro="3" id="fx.delay.mix" start="24" end="32"/>
+    <TARGET macro="7" id="ampEnv.release" start="204" end="289.68"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000022" name="Saffron Wire" category="Plucks" note="60" tags="short, transient" description="Thin saw and pulse pluck with quick envelope movement.">
+    <PARAM id="oscA.level" value="38"/>
+    <PARAM id="oscB.level" value="23"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="1630"/>
+    <PARAM id="filter.resonance" value="1.2"/>
+    <PARAM id="ampEnv.attack" value="3"/>
+    <PARAM id="ampEnv.decay" value="191"/>
+    <PARAM id="ampEnv.sustain" value="9"/>
+    <PARAM id="ampEnv.release" value="213"/>
+    <PARAM id="oscA.waveform" value="1"/>
+    <PARAM id="oscB.expandedWave" value="1"/>
+    <PARAM id="filter.depth" value="2.2"/>
+    <PARAM id="filterEnv.decay" value="137.5"/>
+    <PARAM id="fx.chorus.enabled" value="1"/>
+    <PARAM id="fx.chorus.mix" value="14"/>
+    <PARAM id="fx.chorus.width" value="74"/>
+    <PARAM id="fx.chorus.depth" value="2.5"/>
+    <TARGET macro="2" id="filter.cutoff" start="1630" end="2526.5"/>
+    <TARGET macro="4" id="fx.chorus.width" start="74" end="94"/>
+    <TARGET macro="7" id="ampEnv.release" start="213" end="302.46"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000023" name="Midnight Keys" category="Keys" note="60" tags="chord, expressive" description="Soft electric-style keys with a rounded octave overtone.">
+    <PARAM id="oscA.level" value="45"/>
+    <PARAM id="oscB.level" value="24"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="3100"/>
+    <PARAM id="filter.resonance" value="0.76"/>
+    <PARAM id="ampEnv.attack" value="9"/>
+    <PARAM id="ampEnv.decay" value="530"/>
+    <PARAM id="ampEnv.sustain" value="44"/>
+    <PARAM id="ampEnv.release" value="352"/>
+    <PARAM id="oscA.waveform" value="3"/>
+    <PARAM id="oscB.waveform" value="0"/>
+    <PARAM id="oscB.semitone" value="12"/>
+    <PARAM id="fx.chorus.enabled" value="1"/>
+    <PARAM id="fx.chorus.mix" value="18"/>
+    <PARAM id="fx.chorus.width" value="74"/>
+    <PARAM id="fx.chorus.depth" value="2.5"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="12"/>
+    <PARAM id="fx.reverb.decay" value="1.55"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <TARGET macro="2" id="filter.cutoff" start="3100" end="4805"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="12" end="21"/>
+    <TARGET macro="4" id="fx.chorus.width" start="74" end="94"/>
+    <TARGET macro="6" id="ampEnv.attack" start="9" end="15.3"/>
+    <TARGET macro="7" id="ampEnv.release" start="352" end="499.84"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000024" name="Porcelain Tines" category="Keys" note="60" tags="chord, expressive" description="Soft sine keys with light folded tine harmonics.">
+    <PARAM id="oscA.level" value="43"/>
+    <PARAM id="oscB.level" value="17"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="5200"/>
+    <PARAM id="filter.resonance" value="0.82"/>
+    <PARAM id="ampEnv.attack" value="4"/>
+    <PARAM id="ampEnv.decay" value="340"/>
+    <PARAM id="ampEnv.sustain" value="39"/>
+    <PARAM id="ampEnv.release" value="300"/>
+    <PARAM id="oscA.waveform" value="0"/>
+    <PARAM id="oscB.expandedWave" value="2"/>
+    <PARAM id="oscB.semitone" value="12"/>
+    <PARAM id="oscB.foldDrive" value="1.8"/>
+    <PARAM id="fx.eq.enabled" value="1"/>
+    <PARAM id="fx.eq.band3.enabled" value="1"/>
+    <PARAM id="fx.eq.band3.frequency" value="2050"/>
+    <PARAM id="fx.eq.band3.gain" value="2"/>
+    <TARGET macro="0" id="oscB.foldDrive" start="1.8" end="2.45"/>
+    <TARGET macro="2" id="filter.cutoff" start="5200" end="8060"/>
+    <TARGET macro="5" id="fx.eq.band3.gain" start="2" end="4"/>
+    <TARGET macro="7" id="ampEnv.release" start="300" end="426"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000025" name="Ember Organ" category="Keys" note="60" tags="chord, expressive" description="Additive organ keys with a bright upper layer.">
+    <PARAM id="oscA.level" value="42"/>
+    <PARAM id="oscB.level" value="18"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="4000"/>
+    <PARAM id="filter.resonance" value="0.78"/>
+    <PARAM id="ampEnv.attack" value="9"/>
+    <PARAM id="ampEnv.decay" value="440"/>
+    <PARAM id="ampEnv.sustain" value="82"/>
+    <PARAM id="ampEnv.release" value="220"/>
+    <PARAM id="oscA.expandedWave" value="3"/>
+    <PARAM id="oscB.expandedWave" value="3"/>
+    <PARAM id="oscB.semitone" value="12"/>
+    <PARAM id="oscA.organBlend" value="66"/>
+    <PARAM id="fx.chorus.enabled" value="1"/>
+    <PARAM id="fx.chorus.mix" value="21"/>
+    <PARAM id="fx.chorus.width" value="74"/>
+    <PARAM id="fx.chorus.depth" value="2.5"/>
+    <TARGET macro="0" id="oscA.organBlend" start="66" end="84"/>
+    <TARGET macro="2" id="filter.cutoff" start="4000" end="6200"/>
+    <TARGET macro="4" id="fx.chorus.width" start="74" end="94"/>
+    <TARGET macro="6" id="ampEnv.attack" start="9" end="15.3"/>
+    <TARGET macro="7" id="ampEnv.release" start="220" end="312.4"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000026" name="Dust Piano" category="Keys" note="60" tags="chord, expressive" description="Muted electric-style keys with a short square attack.">
+    <PARAM id="oscA.level" value="46"/>
+    <PARAM id="oscB.level" value="12"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="1790"/>
+    <PARAM id="filter.resonance" value="1.04"/>
+    <PARAM id="ampEnv.attack" value="4"/>
+    <PARAM id="ampEnv.decay" value="420"/>
+    <PARAM id="ampEnv.sustain" value="31"/>
+    <PARAM id="ampEnv.release" value="318"/>
+    <PARAM id="oscA.waveform" value="3"/>
+    <PARAM id="oscB.waveform" value="2"/>
+    <PARAM id="noise.type" value="1"/>
+    <PARAM id="noise.level" value="3"/>
+    <PARAM id="filter.depth" value="1.5"/>
+    <PARAM id="filterEnv.decay" value="302.4"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="14"/>
+    <PARAM id="fx.reverb.decay" value="1.55"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <TARGET macro="2" id="filter.cutoff" start="1790" end="2774.5"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="14" end="23"/>
+    <TARGET macro="5" id="noise.level" start="3" end="1.95"/>
+    <TARGET macro="7" id="ampEnv.release" start="318" end="451.56"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000027" name="Tape Lounge" category="Keys" note="60" tags="chord, expressive" description="Warm pulse keys with slow duty drift and chorus.">
+    <PARAM id="oscA.level" value="35"/>
+    <PARAM id="oscB.level" value="25"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="1600"/>
+    <PARAM id="filter.resonance" value="0.92"/>
+    <PARAM id="ampEnv.attack" value="10"/>
+    <PARAM id="ampEnv.decay" value="520"/>
+    <PARAM id="ampEnv.sustain" value="45"/>
+    <PARAM id="ampEnv.release" value="379"/>
+    <PARAM id="oscA.expandedWave" value="1"/>
+    <PARAM id="oscB.waveform" value="3"/>
+    <PARAM id="oscA.pulseWidth" value="43"/>
+    <PARAM id="route1.source" value="1"/>
+    <PARAM id="route1.expandedDestination" value="1"/>
+    <PARAM id="route1.amount" value="11"/>
+    <PARAM id="lfo1.waveform" value="1"/>
+    <PARAM id="lfo1.rate" value="0.88"/>
+    <PARAM id="fx.chorus.enabled" value="1"/>
+    <PARAM id="fx.chorus.mix" value="27"/>
+    <PARAM id="fx.chorus.width" value="74"/>
+    <PARAM id="fx.chorus.depth" value="2.5"/>
+    <PARAM id="fx.delay.enabled" value="1"/>
+    <PARAM id="fx.delay.mix" value="9"/>
+    <PARAM id="fx.delay.feedback" value="27"/>
+    <PARAM id="fx.delay.mode" value="1"/>
+    <PARAM id="fx.delay.time" value="245"/>
+    <TARGET macro="1" id="route1.amount" start="11" end="21"/>
+    <TARGET macro="2" id="filter.cutoff" start="1600" end="2480"/>
+    <TARGET macro="3" id="fx.delay.mix" start="9" end="17"/>
+    <TARGET macro="4" id="fx.chorus.width" start="74" end="94"/>
+    <TARGET macro="6" id="ampEnv.attack" start="10" end="17"/>
+    <TARGET macro="7" id="ampEnv.release" start="379" end="538.18"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000028" name="Broken Signal" category="Textures" note="55" tags="atmosphere, layer" description="A degraded Bitcrush layer with a grainy filtered edge.">
+    <PARAM id="oscA.level" value="35"/>
+    <PARAM id="oscB.level" value="13"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="4800"/>
+    <PARAM id="filter.resonance" value="1.1"/>
+    <PARAM id="ampEnv.attack" value="95"/>
+    <PARAM id="ampEnv.decay" value="590"/>
+    <PARAM id="ampEnv.sustain" value="55"/>
+    <PARAM id="ampEnv.release" value="540"/>
+    <PARAM id="oscA.expandedWave" value="2"/>
+    <PARAM id="oscB.expandedWave" value="1"/>
+    <PARAM id="oscA.foldDrive" value="2.3"/>
+    <PARAM id="noise.type" value="1"/>
+    <PARAM id="noise.level" value="9"/>
+    <PARAM id="fx.distortion.enabled" value="1"/>
+    <PARAM id="fx.distortion.drive" value="5"/>
+    <PARAM id="fx.distortion.mix" value="32"/>
+    <PARAM id="fx.distortion.output" value="-3"/>
+    <PARAM id="fx.distortion.algorithm" value="1"/>
+    <PARAM id="fx.distortion.crushBits" value="6"/>
+    <PARAM id="fx.distortion.crushRate" value="4500"/>
+    <PARAM id="fx.distortion.preHpEnabled" value="1"/>
+    <PARAM id="fx.distortion.preHpHz" value="150"/>
+    <PARAM id="fx.distortion.postLpEnabled" value="1"/>
+    <PARAM id="fx.distortion.postLpHz" value="4100"/>
+    <PARAM id="fx.eq.enabled" value="1"/>
+    <PARAM id="fx.eq.band6.enabled" value="1"/>
+    <PARAM id="fx.eq.band6.type" value="4"/>
+    <PARAM id="fx.eq.band6.frequency" value="6200"/>
+    <PARAM id="fx.eq.band6.gain" value="0"/>
+    <PARAM id="fx.eq.band6.q" value="0.8"/>
+    <TARGET macro="0" id="oscA.foldDrive" start="2.3" end="2.95"/>
+    <TARGET macro="0" id="fx.distortion.crushRate" start="4500" end="3150"/>
+    <TARGET macro="2" id="filter.cutoff" start="4800" end="7440"/>
+    <TARGET macro="5" id="noise.level" start="9" end="5.85"/>
+    <TARGET macro="6" id="ampEnv.attack" start="95" end="161.5"/>
+    <TARGET macro="7" id="ampEnv.release" start="540" end="766.8"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000029" name="Mineral Wind" category="Textures" note="55" tags="atmosphere, layer" description="Broad pink-noise wind with a low tonal centre.">
+    <PARAM id="oscA.level" value="24"/>
+    <PARAM id="oscB.level" value="11"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="1850"/>
+    <PARAM id="filter.resonance" value="1.3"/>
+    <PARAM id="ampEnv.attack" value="370"/>
+    <PARAM id="ampEnv.decay" value="950"/>
+    <PARAM id="ampEnv.sustain" value="59"/>
+    <PARAM id="ampEnv.release" value="985"/>
+    <PARAM id="oscA.waveform" value="3"/>
+    <PARAM id="oscB.waveform" value="0"/>
+    <PARAM id="noise.type" value="1"/>
+    <PARAM id="noise.level" value="28"/>
+    <PARAM id="route2.source" value="2"/>
+    <PARAM id="route2.destination" value="1"/>
+    <PARAM id="route2.amount" value="17"/>
+    <PARAM id="lfo2.waveform" value="0"/>
+    <PARAM id="lfo2.rate" value="0.56"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="24"/>
+    <PARAM id="fx.reverb.decay" value="1.55"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <TARGET macro="1" id="route2.amount" start="17" end="26"/>
+    <TARGET macro="2" id="filter.cutoff" start="1850" end="2867.5"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="24" end="33"/>
+    <TARGET macro="5" id="noise.level" start="28" end="18.2"/>
+    <TARGET macro="6" id="ampEnv.attack" start="370" end="629"/>
+    <TARGET macro="7" id="ampEnv.release" start="985" end="1398.7"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000002a" name="Frost Telegraph" category="Textures" note="55" tags="atmosphere, layer" description="Cold stepped texture with a slow filter wobble.">
+    <PARAM id="oscA.level" value="30"/>
+    <PARAM id="oscB.level" value="17"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="2710"/>
+    <PARAM id="filter.resonance" value="1.18"/>
+    <PARAM id="ampEnv.attack" value="55"/>
+    <PARAM id="ampEnv.decay" value="413"/>
+    <PARAM id="ampEnv.sustain" value="61"/>
+    <PARAM id="ampEnv.release" value="570"/>
+    <PARAM id="oscA.waveform" value="2"/>
+    <PARAM id="oscB.expandedWave" value="2"/>
+    <PARAM id="oscB.foldDrive" value="2"/>
+    <PARAM id="route2.source" value="2"/>
+    <PARAM id="route2.destination" value="1"/>
+    <PARAM id="route2.amount" value="20"/>
+    <PARAM id="lfo2.waveform" value="0"/>
+    <PARAM id="lfo2.rate" value="0.56"/>
+    <PARAM id="fx.distortion.enabled" value="1"/>
+    <PARAM id="fx.distortion.drive" value="5"/>
+    <PARAM id="fx.distortion.mix" value="32"/>
+    <PARAM id="fx.distortion.output" value="-3"/>
+    <PARAM id="fx.distortion.algorithm" value="1"/>
+    <PARAM id="fx.distortion.crushBits" value="8"/>
+    <PARAM id="fx.distortion.crushRate" value="8500"/>
+    <PARAM id="fx.delay.enabled" value="1"/>
+    <PARAM id="fx.delay.mix" value="10"/>
+    <PARAM id="fx.delay.feedback" value="27"/>
+    <PARAM id="fx.delay.mode" value="1"/>
+    <PARAM id="fx.delay.time" value="245"/>
+    <TARGET macro="0" id="oscB.foldDrive" start="2" end="2.65"/>
+    <TARGET macro="0" id="fx.distortion.crushRate" start="8500" end="5950"/>
+    <TARGET macro="1" id="route2.amount" start="20" end="29"/>
+    <TARGET macro="2" id="filter.cutoff" start="2710" end="4200.5"/>
+    <TARGET macro="3" id="fx.delay.mix" start="10" end="18"/>
+    <TARGET macro="6" id="ampEnv.attack" start="55" end="93.5"/>
+    <TARGET macro="7" id="ampEnv.release" start="570" end="809.4"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000002b" name="Haze Lattice" category="Textures" note="55" tags="atmosphere, layer" description="Organ harmonics and drifting pulse width under long chorus.">
+    <PARAM id="oscA.level" value="27"/>
+    <PARAM id="oscB.level" value="16"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="2430"/>
+    <PARAM id="filter.resonance" value="1.15"/>
+    <PARAM id="ampEnv.attack" value="295"/>
+    <PARAM id="ampEnv.decay" value="910"/>
+    <PARAM id="ampEnv.sustain" value="62"/>
+    <PARAM id="ampEnv.release" value="1050"/>
+    <PARAM id="oscA.expandedWave" value="3"/>
+    <PARAM id="oscB.expandedWave" value="1"/>
+    <PARAM id="oscA.organBlend" value="51"/>
+    <PARAM id="oscB.pulseWidth" value="43"/>
+    <PARAM id="route1.source" value="1"/>
+    <PARAM id="route1.expandedDestination" value="2"/>
+    <PARAM id="route1.amount" value="19"/>
+    <PARAM id="lfo1.waveform" value="1"/>
+    <PARAM id="lfo1.rate" value="0.88"/>
+    <PARAM id="fx.chorus.enabled" value="1"/>
+    <PARAM id="fx.chorus.mix" value="29"/>
+    <PARAM id="fx.chorus.width" value="74"/>
+    <PARAM id="fx.chorus.depth" value="2.5"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="20"/>
+    <PARAM id="fx.reverb.decay" value="1.55"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <TARGET macro="0" id="oscA.organBlend" start="51" end="69"/>
+    <TARGET macro="1" id="route1.amount" start="19" end="29"/>
+    <TARGET macro="2" id="filter.cutoff" start="2430" end="3766.5"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="20" end="29"/>
+    <TARGET macro="4" id="fx.chorus.width" start="74" end="94"/>
+    <TARGET macro="6" id="ampEnv.attack" start="295" end="501.5"/>
+    <TARGET macro="7" id="ampEnv.release" start="1050" end="1491"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000002c" name="Carbon Bloom" category="Textures" note="55" tags="atmosphere, layer" description="Slow folding tone with a bright noise bloom.">
+    <PARAM id="oscA.level" value="32"/>
+    <PARAM id="oscB.level" value="17"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="2950"/>
+    <PARAM id="filter.resonance" value="1.2"/>
+    <PARAM id="ampEnv.attack" value="490"/>
+    <PARAM id="ampEnv.decay" value="1090"/>
+    <PARAM id="ampEnv.sustain" value="55"/>
+    <PARAM id="ampEnv.release" value="1230"/>
+    <PARAM id="oscA.expandedWave" value="2"/>
+    <PARAM id="oscB.waveform" value="0"/>
+    <PARAM id="oscA.foldDrive" value="3.2"/>
+    <PARAM id="noise.type" value="0"/>
+    <PARAM id="noise.level" value="9"/>
+    <PARAM id="filter.depth" value="2.1"/>
+    <PARAM id="filterEnv.decay" value="784.8"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="23"/>
+    <PARAM id="fx.reverb.decay" value="1.55"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <TARGET macro="0" id="oscA.foldDrive" start="3.2" end="3.85"/>
+    <TARGET macro="2" id="filter.cutoff" start="2950" end="4572.5"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="23" end="32"/>
+    <TARGET macro="5" id="noise.level" start="9" end="5.85"/>
+    <TARGET macro="6" id="ampEnv.attack" start="490" end="833"/>
+    <TARGET macro="7" id="ampEnv.release" start="1230" end="1746.6"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000002d" name="Pulse Engine" category="Rhythmic" note="48" tags="tempo-sync, modulation" description="Host-synced amplitude pulses and moving pulse width.">
+    <PARAM id="oscA.level" value="37"/>
+    <PARAM id="oscB.level" value="21"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="2460"/>
+    <PARAM id="filter.resonance" value="0.86"/>
+    <PARAM id="ampEnv.attack" value="13"/>
+    <PARAM id="ampEnv.decay" value="290"/>
+    <PARAM id="ampEnv.sustain" value="74"/>
+    <PARAM id="ampEnv.release" value="239"/>
+    <PARAM id="oscA.expandedWave" value="1"/>
+    <PARAM id="oscB.waveform" value="1"/>
+    <PARAM id="oscA.pulseWidth" value="43"/>
+    <PARAM id="route1.source" value="1"/>
+    <PARAM id="route1.expandedDestination" value="1"/>
+    <PARAM id="route1.amount" value="18"/>
+    <PARAM id="lfo1.waveform" value="1"/>
+    <PARAM id="lfo1.rate" value="0.88"/>
+    <PARAM id="route2.source" value="2"/>
+    <PARAM id="route2.destination" value="4"/>
+    <PARAM id="route2.amount" value="41"/>
+    <PARAM id="lfo2.waveform" value="1"/>
+    <PARAM id="lfo2.rate" value="0.56"/>
+    <PARAM id="lfo2.sync" value="1"/>
+    <PARAM id="lfo2.division" value="9"/>
+    <TARGET macro="1" id="route1.amount" start="18" end="28"/>
+    <TARGET macro="1" id="route2.amount" start="41" end="50"/>
+    <TARGET macro="2" id="filter.cutoff" start="2460" end="3813"/>
+    <TARGET macro="6" id="ampEnv.attack" start="13" end="22.1"/>
+    <TARGET macro="7" id="ampEnv.release" start="239" end="339.38"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000002e" name="Phase Relay" category="Rhythmic" note="48" tags="tempo-sync, modulation" description="Tempo-locked cutoff sweeps with dotted repeats.">
+    <PARAM id="oscA.level" value="36"/>
+    <PARAM id="oscB.level" value="23"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="1480"/>
+    <PARAM id="filter.resonance" value="1.46"/>
+    <PARAM id="ampEnv.attack" value="9"/>
+    <PARAM id="ampEnv.decay" value="330"/>
+    <PARAM id="ampEnv.sustain" value="61"/>
+    <PARAM id="ampEnv.release" value="276"/>
+    <PARAM id="oscA.waveform" value="1"/>
+    <PARAM id="oscB.waveform" value="2"/>
+    <PARAM id="route2.source" value="2"/>
+    <PARAM id="route2.destination" value="1"/>
+    <PARAM id="route2.amount" value="32"/>
+    <PARAM id="lfo2.waveform" value="0"/>
+    <PARAM id="lfo2.rate" value="0.56"/>
+    <PARAM id="lfo2.sync" value="1"/>
+    <PARAM id="lfo2.division" value="7"/>
+    <PARAM id="fx.delay.enabled" value="1"/>
+    <PARAM id="fx.delay.mix" value="18"/>
+    <PARAM id="fx.delay.feedback" value="27"/>
+    <PARAM id="fx.delay.mode" value="1"/>
+    <PARAM id="fx.delay.time" value="245"/>
+    <PARAM id="fx.delay.clock" value="1"/>
+    <PARAM id="fx.delay.division" value="7"/>
+    <TARGET macro="1" id="route2.amount" start="32" end="41"/>
+    <TARGET macro="2" id="filter.cutoff" start="1480" end="2294"/>
+    <TARGET macro="3" id="fx.delay.mix" start="18" end="26"/>
+    <TARGET macro="6" id="ampEnv.attack" start="9" end="15.3"/>
+    <TARGET macro="7" id="ampEnv.release" start="276" end="391.92"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e0000000000002f" name="Triad Clock" category="Rhythmic" note="48" tags="tempo-sync, modulation" description="Triplet amplitude modulation with a soft organ body.">
+    <PARAM id="oscA.level" value="37"/>
+    <PARAM id="oscB.level" value="18"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="2300"/>
+    <PARAM id="filter.resonance" value="0.85"/>
+    <PARAM id="ampEnv.attack" value="15"/>
+    <PARAM id="ampEnv.decay" value="360"/>
+    <PARAM id="ampEnv.sustain" value="71"/>
+    <PARAM id="ampEnv.release" value="260"/>
+    <PARAM id="oscA.expandedWave" value="3"/>
+    <PARAM id="oscB.waveform" value="3"/>
+    <PARAM id="oscA.organBlend" value="34"/>
+    <PARAM id="route2.source" value="2"/>
+    <PARAM id="route2.destination" value="4"/>
+    <PARAM id="route2.amount" value="34"/>
+    <PARAM id="lfo2.waveform" value="1"/>
+    <PARAM id="lfo2.rate" value="0.56"/>
+    <PARAM id="lfo2.sync" value="1"/>
+    <PARAM id="lfo2.division" value="11"/>
+    <PARAM id="fx.chorus.enabled" value="1"/>
+    <PARAM id="fx.chorus.mix" value="13"/>
+    <PARAM id="fx.chorus.width" value="74"/>
+    <PARAM id="fx.chorus.depth" value="2.5"/>
+    <TARGET macro="0" id="oscA.organBlend" start="34" end="52"/>
+    <TARGET macro="1" id="route2.amount" start="34" end="43"/>
+    <TARGET macro="2" id="filter.cutoff" start="2300" end="3565"/>
+    <TARGET macro="4" id="fx.chorus.width" start="74" end="94"/>
+    <TARGET macro="6" id="ampEnv.attack" start="15" end="25.5"/>
+    <TARGET macro="7" id="ampEnv.release" start="260" end="369.2"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000030" name="Static Impact" category="Sound Effects" note="48" tags="transition, utility" description="White-noise percussion with a short pitched thump.">
+    <PARAM id="oscA.level" value="16"/>
+    <PARAM id="oscB.level" value="12"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="2200"/>
+    <PARAM id="filter.resonance" value="1.2"/>
+    <PARAM id="ampEnv.attack" value="2"/>
+    <PARAM id="ampEnv.decay" value="170"/>
+    <PARAM id="ampEnv.sustain" value="0"/>
+    <PARAM id="ampEnv.release" value="240"/>
+    <PARAM id="oscA.waveform" value="2"/>
+    <PARAM id="oscB.waveform" value="3"/>
+    <PARAM id="oscB.semitone" value="-12"/>
+    <PARAM id="noise.type" value="0"/>
+    <PARAM id="noise.level" value="45"/>
+    <PARAM id="filter.depth" value="2.8"/>
+    <PARAM id="filterEnv.decay" value="480"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="13"/>
+    <PARAM id="fx.reverb.decay" value="3.3"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <TARGET macro="2" id="filter.cutoff" start="2200" end="3410"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="13" end="22"/>
+    <TARGET macro="5" id="noise.level" start="45" end="29.25"/>
+    <TARGET macro="7" id="ampEnv.release" start="240" end="340.8"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000031" name="Gravity Well" category="Sound Effects" note="48" tags="transition, utility" description="Rising folded-sine transition with a long stereo tail.">
+    <PARAM id="oscA.level" value="35"/>
+    <PARAM id="oscB.level" value="13"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="670"/>
+    <PARAM id="filter.resonance" value="1.42"/>
+    <PARAM id="ampEnv.attack" value="810"/>
+    <PARAM id="ampEnv.decay" value="1200"/>
+    <PARAM id="ampEnv.sustain" value="54"/>
+    <PARAM id="ampEnv.release" value="1620"/>
+    <PARAM id="oscA.expandedWave" value="2"/>
+    <PARAM id="oscB.waveform" value="0"/>
+    <PARAM id="oscA.foldDrive" value="3.1"/>
+    <PARAM id="filter.depth" value="4.2"/>
+    <PARAM id="filterEnv.decay" value="480"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="28"/>
+    <PARAM id="fx.reverb.decay" value="3.3"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <PARAM id="fx.delay.enabled" value="1"/>
+    <PARAM id="fx.delay.mix" value="17"/>
+    <PARAM id="fx.delay.feedback" value="27"/>
+    <PARAM id="fx.delay.mode" value="1"/>
+    <PARAM id="fx.delay.time" value="245"/>
+    <TARGET macro="0" id="oscA.foldDrive" start="3.1" end="3.75"/>
+    <TARGET macro="2" id="filter.cutoff" start="670" end="1038.5"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="28" end="37"/>
+    <TARGET macro="3" id="fx.delay.mix" start="17" end="25"/>
+    <TARGET macro="6" id="ampEnv.attack" start="810" end="1377"/>
+    <TARGET macro="7" id="ampEnv.release" start="1620" end="2300.4"/>
+  </PRESET>
+  <PRESET id="08f082ab2d0c425a9e00000000000032" name="Ion Splash" category="Sound Effects" note="48" tags="transition, utility" description="Bright noise splash with a fast falling filter sweep.">
+    <PARAM id="oscA.level" value="24"/>
+    <PARAM id="oscB.level" value="13"/>
+    <PARAM id="filter.mode" value="1"/>
+    <PARAM id="filter.cutoff" value="3100"/>
+    <PARAM id="filter.resonance" value="1.5"/>
+    <PARAM id="ampEnv.attack" value="8"/>
+    <PARAM id="ampEnv.decay" value="391"/>
+    <PARAM id="ampEnv.sustain" value="0"/>
+    <PARAM id="ampEnv.release" value="490"/>
+    <PARAM id="oscA.expandedWave" value="1"/>
+    <PARAM id="oscB.waveform" value="3"/>
+    <PARAM id="noise.type" value="0"/>
+    <PARAM id="noise.level" value="34"/>
+    <PARAM id="filter.depth" value="3.5"/>
+    <PARAM id="filterEnv.decay" value="480"/>
+    <PARAM id="fx.reverb.enabled" value="1"/>
+    <PARAM id="fx.reverb.mix" value="19"/>
+    <PARAM id="fx.reverb.decay" value="3.3"/>
+    <PARAM id="fx.reverb.damping" value="63"/>
+    <PARAM id="fx.eq.enabled" value="1"/>
+    <PARAM id="fx.eq.band3.enabled" value="1"/>
+    <PARAM id="fx.eq.band3.frequency" value="430"/>
+    <PARAM id="fx.eq.band3.gain" value="-4"/>
+    <TARGET macro="2" id="filter.cutoff" start="3100" end="4805"/>
+    <TARGET macro="3" id="fx.reverb.mix" start="19" end="28"/>
+    <TARGET macro="5" id="noise.level" start="34" end="22.1"/>
+    <TARGET macro="5" id="fx.eq.band3.gain" start="-4" end="-6"/>
+    <TARGET macro="6" id="ampEnv.attack" start="8" end="13.6"/>
+    <TARGET macro="7" id="ampEnv.release" start="490" end="695.8"/>
+  </PRESET>
+</FOUNDATIONS>

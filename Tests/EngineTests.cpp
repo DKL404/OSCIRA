@@ -33,6 +33,7 @@ void testVoiceLayers();
 void testDistortionQualification(bool precision = false);
 void testPrecision();
 void testParametricEq();
+int qualifyFoundations(const juce::File&);
 int renderEqEditor(const juce::File&);
 int renderDistortionQualification(const juce::File&);
 int stressDistortionQualification();
@@ -604,7 +605,7 @@ void timeSerial441(vst::IComponent& first, Steinberg::IPluginFactory& factory, c
 }
 
 std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChanges* automation,
-                                const std::function<vst::IParameterChanges*(int)>& timeline = {})
+                                const std::function<vst::IParameterChanges*(int)>& timeline = {}, float minimumPeak = .05f)
 {
     using namespace Steinberg;
     vst::IAudioProcessor* raw = nullptr;
@@ -669,13 +670,13 @@ std::vector<float> renderModule(vst::IComponent& component, vst::IParameterChang
     component.setActive(false);
     float peak = 0;
     for (float sample : samples) peak = std::max(peak, std::abs(sample));
-    if (peak <= (timeline ? 0.001f : 0.05f))
+    if (peak <= (timeline ? 0.001f : minimumPeak))
         throw std::runtime_error("Compiled VST3 produced no audible samples (peak " + std::to_string(peak) + ")");
     return samples;
 }
 
 std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool legacy, std::vector<float>& rendered, std::vector<float>& wet, bool showEditor = false, int monitorSource = 0,
-    std::vector<double>* compatibility = nullptr, bool expandedCandidate = true, juce::MemoryBlock* savedPatch = nullptr, const juce::MemoryBlock* migratedPatch = nullptr, bool includeExpandedRecords = false, bool includesLayers = true, std::vector<CompiledTiming>* timings = nullptr, std::vector<float>* shaped = nullptr, bool includesDistortion = true, int profileMode = 0, unsigned expectedLatency = 0, bool captureInitialState = false, bool precisionTransitions = false, bool dumpParameterRecords = false, bool expectEq = false)
+    std::vector<double>* compatibility = nullptr, bool expandedCandidate = true, juce::MemoryBlock* savedPatch = nullptr, const juce::MemoryBlock* migratedPatch = nullptr, bool includeExpandedRecords = false, bool includesLayers = true, std::vector<CompiledTiming>* timings = nullptr, std::vector<float>* shaped = nullptr, bool includesDistortion = true, int profileMode = 0, unsigned expectedLatency = 0, bool captureInitialState = false, bool precisionTransitions = false, bool dumpParameterRecords = false, bool expectEq = false, float minimumPeak = .05f)
 {
     using namespace Steinberg;
     using namespace Steinberg::Vst;
@@ -974,9 +975,9 @@ std::array<Steinberg::Vst::ParamID, 69> testVst3(const char* modulePath, bool le
             require(component->getState(&stream) == kResultOk && stream.bytes.getSize() > 0, "Could not export original dry patch");
             *savedPatch = stream.bytes;
         }
-        rendered = renderModule(*component, nullptr);
+        rendered = renderModule(*component, nullptr, {}, minimumPeak);
         EffectAutomation automation(idsByName);
-        wet = renderModule(*component, &automation);
+        wet = renderModule(*component, &automation, {}, minimumPeak);
         require(latencyProcessor->getLatencySamples() == expectedLatency, "VST3 latency changed after note rendering");
         memoryMark("warm-instance");
         moduleMemory(module.getNativeHandle());
@@ -1230,6 +1231,7 @@ int main(int argc, char* argv[])
         return renderDistortionQualification(juce::File(argv[2]));
     try
     {
+        if (argc == 3 && juce::String(argv[1]) == "--qualify-foundations") return qualifyFoundations(juce::File(argv[2]));
         if (argc == 3 && juce::String(argv[1]) == "--render-eq")
             return renderEqEditor(juce::File(argv[2]));
         if (argc == 3 && juce::String(argv[1]) == "--render-editor")
@@ -1382,13 +1384,13 @@ int main(int argc, char* argv[])
             }
             return 0;
         }
-                if (argc == 4 && juce::String(argv[1]) == "--compare-eq")
+        if (argc == 4 && (juce::String(argv[1]) == "--compare-eq" || juce::String(argv[1]) == "--compare-foundations"))
         {
             std::vector<float> original, originalWet, actual, actualWet;
             std::vector<double> before, after;
             juce::MemoryBlock oldPatch;
             const auto originalIds = testVst3(argv[3], false, original, originalWet, false, 0, &before,
-                true, &oldPatch, nullptr, true, true, nullptr, nullptr, true, 0, 49, true);
+                true, &oldPatch, nullptr, true, true, nullptr, nullptr, true, 0, 49, true, false, false, juce::String(argv[1]) == "--compare-foundations");
             const auto actualIds = testVst3(argv[2], false, actual, actualWet, false, 0, &after,
                 true, nullptr, &oldPatch, true, true, nullptr, nullptr, true, 0, 49, false, false, false, true);
             require(originalIds == actualIds && before == after, "EQ changed existing compiled parameter records");
@@ -1398,6 +1400,26 @@ int main(int argc, char* argv[])
                 testVst3(argv[2], false, actual, actualWet, true, source, nullptr,
                     true, nullptr, &oldPatch, false, true, nullptr, nullptr, true, 0, 49, false, false, false, true);
                 require(original == actual && originalWet == actualWet, "EQ or Live monitoring changed compiled output");
+            }
+            if (juce::String(argv[1]) == "--compare-foundations")
+            {
+                const juce::TemporaryFile isolated(".oscira-parity");
+                PresetLibrary library(isolated.getFile(), true);
+                const auto entries = library.scan();
+                const auto chosen = std::find_if(entries.begin(), entries.end(), [](const auto& e)
+                {
+                    return e.metadata.name == "Polar Drift";
+                });
+                StratumProcessor patch(true);
+                require(chosen != entries.end() && library.load(patch.patch, *chosen), "Active EQ parity patch unavailable");
+                juce::MemoryBlock authored;
+                patch.getStateInformation(authored);
+                testVst3(argv[3], false, original, originalWet, false, 0, nullptr, true,
+                    nullptr, &authored, true, true, nullptr, nullptr, true, 0, 49, false, false, false, true, .001f);
+                testVst3(argv[2], false, actual, actualWet, false, 0, nullptr, true,
+                    nullptr, &authored, true, true, nullptr, nullptr, true, 0, 49, false, false, false, true, .001f);
+                require(original == actual && originalWet == actualWet, "Existing Precision active-EQ project changed");
+                std::cout << "PASS: compiled active-EQ, chorus, reverb and macro-bearing project parity\n";
             }
             std::cout << "PASS: accepted Precision compiled dry/full FX, old-state recall into edited instance and monitoring parity with EQ disabled\n";
             return 0;
@@ -1467,6 +1489,7 @@ int main(int argc, char* argv[])
         {
             testPrecision();
             testParametricEq();
+            qualifyFoundations({});
             testDistortionQualification(true);
         }
         std::vector<float> currentAudio, currentWet;

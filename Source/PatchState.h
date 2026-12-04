@@ -18,7 +18,7 @@ struct PatchMetadata
 {
     juce::String name { "Init" };
     juce::String category { "Init" };
-    juce::String id, baseline;
+    juce::String id, baseline, collection, description, author, tags;
     std::array<PerformanceMacro, 8> macros;
 };
 
@@ -32,6 +32,7 @@ public:
     juce::ValueTree capture() const;
     bool restore(const juce::ValueTree&);
     void resetToDefaults();
+    bool loadFactory(const juce::XmlElement&);
     juce::String fingerprint(const PatchMetadata&) const;
     bool assign(size_t macro, const juce::String& id, float minimum, float maximum);
     void remove(size_t macro, const juce::String& id);
@@ -42,6 +43,7 @@ public:
     static bool isMacroTarget(const juce::RangedAudioParameter&) noexcept;
 
 private:
+    juce::ValueTree defaultState() const;
     Parameters& parameters;
     mutable juce::CriticalSection metadataLock;
     PatchMetadata metadata;
@@ -56,9 +58,11 @@ public:
     {
         juce::File file;
         PatchMetadata metadata;
+        bool factory = false;
+        int auditionNote = 60;
     };
 
-    explicit PresetLibrary(juce::File location);
+    explicit PresetLibrary(juce::File location, bool includeFactory = false);
     static juce::File defaultLocation();
     std::vector<Entry> scan() const;
     bool save(PatchState&, const juce::String& name, const juce::String& category, bool saveAs) const;
@@ -70,5 +74,6 @@ public:
 private:
     static juce::ValueTree read(const juce::File&);
     juce::File directory;
+    bool includeFactory;
     juce::StringArray favorites;
 };

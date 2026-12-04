@@ -4,12 +4,16 @@
 #include <cmath>
 
 StratumProcessor::StratumProcessor(bool precision)
+    : StratumProcessor(precision, static_cast<std::uint64_t>(juce::Random::getSystemRandom().nextInt64()))
+{
+}
+
+StratumProcessor::StratumProcessor(bool precision, std::uint64_t seed)
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       parameters(*this), precisionContract(precision), effects(precision)
 {
     setLatencySamples(precision ? EffectsRack::precisionLatency : 0);
     ExpandedWaveRenderer::prepare();
-    const auto seed = static_cast<std::uint64_t>(juce::Random::getSystemRandom().nextInt64());
     for (size_t i = 0; i < voices.size(); ++i)
     {
         voices[i] = new SynthVoice(settings, synthesiser.block, voiceTriggers, seed, static_cast<int>(i));

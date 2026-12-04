@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(OSCIRA VERSION 0.8.1 LANGUAGES C CXX)
+project(OSCIRA VERSION 0.8.2 LANGUAGES C CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Oscira requires a Windows x64 toolchain.")
@@ -34,6 +34,7 @@ juce_add_binary_data(StratumFonts HEADER_NAME StratumFonts.h NAMESPACE StratumFo
     Assets/Fonts/Inter-SemiBold.otf
     Assets/Fonts/IBMPlexMono-Regular.ttf
     Assets/Brand/Oscira-Phase-Cut.svg
+    "${CMAKE_CURRENT_SOURCE_DIR}/Assets/Foundations.xml"
 )
 add_custom_command(TARGET STRATUM_VST3 POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:STRATUM_VST3>/../Resources/FontLicences"
@@ -88,7 +89,7 @@ target_link_libraries(STRATUM PRIVATE
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(STRATUM_EngineTests Tests/EngineTests.cpp Tests/VoiceTests.cpp Tests/ModulationTests.cpp Tests/EffectsTests.cpp Tests/EditorTests.cpp Tests/AnalysisTests.cpp Tests/AnalysisPrototype.cpp Tests/LiveEditorTests.cpp Tests/TelemetryTests.cpp Tests/AdvancedMonitorTests.cpp Tests/NativeMonitorSelection.cpp Tests/ExpandedWaveTests.cpp Tests/VoiceLayerTests.cpp Tests/DistortionQualificationTests.cpp Tests/PrecisionTests.cpp Tests/EqTests.cpp)
+    add_executable(STRATUM_EngineTests Tests/EngineTests.cpp Tests/VoiceTests.cpp Tests/ModulationTests.cpp Tests/EffectsTests.cpp Tests/EditorTests.cpp Tests/AnalysisTests.cpp Tests/AnalysisPrototype.cpp Tests/LiveEditorTests.cpp Tests/TelemetryTests.cpp Tests/AdvancedMonitorTests.cpp Tests/NativeMonitorSelection.cpp Tests/ExpandedWaveTests.cpp Tests/VoiceLayerTests.cpp Tests/DistortionQualificationTests.cpp Tests/PrecisionTests.cpp Tests/EqTests.cpp Tests/FoundationsTests.cpp)
     target_compile_features(STRATUM_EngineTests PRIVATE cxx_std_17)
     target_include_directories(STRATUM_EngineTests PRIVATE Source $<TARGET_PROPERTY:STRATUM,INCLUDE_DIRECTORIES>)
     target_compile_definitions(STRATUM_EngineTests PRIVATE $<TARGET_PROPERTY:STRATUM,COMPILE_DEFINITIONS>)

@@ -23,6 +23,16 @@ The amber curve shows the combined effective response and the selected band's re
 
 The Precision order is **Distortion → EQ → Chorus → Delay → Reverb → Output Ceiling**. Latency remains 49 samples. The 31 appended automation records bring Precision to 136 instrument parameters. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for qualification status.
 
+## v0.8.2 Precision - Starter Factory Presets
+
+**OSCIRA Foundations** includes 50 original sounds across Bass, Pads, Leads, Plucks, Keys, Textures, Rhythmic and Sound Effects. Init is separate. The [catalogue and macro mappings](FACTORY_PRESETS.md) describe each sound. Rhythmic patches use the existing tempo-synced LFOs and modulation matrix.
+
+Open **Browser** to filter Factory or User presets, narrow by category, search names and tags, and mark favourites. **Load Init** remains available while filtered. The browser shows the description and marks the loaded preset. Previous and next follow the browser filters. **Save As** makes an editable user copy of a factory preset.
+
+Factory recipes in `Assets/Foundations.xml` are embedded in the plug-in and loaded on demand using versioned metadata and stable IDs. The existing Precision directory and .stratum user files remain in use. Factory preset favourites share the existing local favourites file. Host state stores all parameter values and macro metadata independently of the embedded library.
+
+To qualify or regenerate the audition examples, run the Windows x64 Release `STRATUM_EngineTests.exe --qualify-foundations <output-directory>`. The fixture uses fixed seeds and writes stereo WAVs, browser screenshots and a CSV-formatted metrics stream. WAVs stay outside source control. See PROJECT_STATUS.md for qualification and acceptance status.
+
 ## Synthesis
 
 - Oscillators A and B each offer **Sine, Sawtooth, Square, Triangle, Pulse, Folded Sine and Additive Organ**, with independent octave (-3 to +3), semitone (-12 to +12), fine tuning (-100 to +100 cents) and level (0 to 100%). Init starts with A on sine at full level and B muted. Tuning and level changes are smoothed, and waveform changes crossfade while preserving phase.
@@ -52,7 +62,7 @@ Delay and reverb let existing tails decay when bypassed, then retire processing.
 The editor scales a 1120 × 740 reference canvas proportionally, from 840 × 555 (75%) to 1568 × 1036 (140%) where the host permits. The canvas centres in other aspect ratios. The eight performance macros stay on one row, and preset and assignment lists retain internal scrolling. Drag rotary controls, double-click to reset, or press Enter on a focused precision rotary to edit its value. The interface uses Inter and IBM Plex Mono. Their licence notices ship in the bundle's `Contents/Resources/FontLicences` folder.
 
 - **Macros.** Select **Assign (n)**, choose a continuous target, enter **Start** and **End** in its native units, then select **Add / Update**. Start is macro 0% and End is 100%. Reverse the range to invert it. Select an existing row to edit or remove it. Each macro supports multiple targets. Mapping edits leave the current sound unchanged, and recall restores the saved positions and values without replaying macro gestures.
-- **Presets.** The browser supports search, categories and favourites. **Save As** creates a named user preset, and **Save** updates it. The header displays the category and marks unsaved changes. **Init** is the sole factory preset. The local library still uses `STRATUM/Presets` in user application data and the `.stratum` format. Keep UUID filenames when copying presets. Favourites remain local, and project state embeds the patch and mappings independently of the library.
+- **Presets.** The browser supports search, categories and favourites. **Save As** creates a named user preset, and **Save** updates it. The header displays the category and marks unsaved changes. **Init** is separate from the factory collection. Precision uses its existing `OSCIRA Precision Experimental/Presets` folder and the `.stratum` format. Keep UUID filenames when copying presets. Favourites remain local, and project state embeds the patch and mappings independently of the library.
 
 ## Live Signal Analysis and Live Modulation
 
@@ -131,4 +141,4 @@ v0.7.2 closed as experimental research. Phase Modulation, Ring Modulation, True 
 - `Source/PluginProcessor.*` and `Source/Parameters.*` handle the host and automation. `Source/SynthVoice.*`, `Source/Oscillator.*`, `Source/VoiceFilter.*`, `Source/Envelope.*`, `Source/Lfo.*`, `Source/Modulation.*` and `Source/Effects*` contain synthesis and effects logic.
 - The editor, analysis, telemetry and preset code live in `Source/`. Portable state and local preset I/O are in `Source/PatchState.*`. Automated regressions are in `Tests/`, and the Phase Cut vectors are in `Assets/Brand/`.
 
-A larger factory library, branded preset storage and any new preset format are future work. Current release and planning records are in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+Further factory collections, branded user storage and any new preset format are future work. Current release and planning records are in [PROJECT_STATUS.md](PROJECT_STATUS.md).

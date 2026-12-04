@@ -9,6 +9,7 @@ class StratumProcessor final : public juce::AudioProcessor
 {
 public:
     explicit StratumProcessor(bool precision = false);
+    StratumProcessor(bool precision, std::uint64_t seed);
 
     void prepareToPlay(double sampleRate, int maximumBlockSize) override;
     void releaseResources() override;

@@ -1,4 +1,6 @@
 #include "PatchState.h"
+#include "StratumFonts.h"
+#include <limits>
 
 #include <cmath>
 
@@ -18,6 +20,36 @@ bool validId(const juce::String& id)
     return id.length() == 32 && id.containsOnly("0123456789abcdef") && id.containsAnyOf("123456789abcdef");
 }
 
+
+const juce::XmlElement* foundations()
+{
+    static const auto collection = juce::parseXML(juce::String::fromUTF8(
+        StratumFonts::Foundations_xml, StratumFonts::Foundations_xmlSize));
+    return collection && collection->hasTagName("FOUNDATIONS")
+        && collection->getIntAttribute("schema") == 1 ? collection.get() : nullptr;
+}
+
+const juce::XmlElement* factoryRecipe(const juce::String& id)
+{
+    if (const auto* collection = foundations())
+        for (const auto* recipe : collection->getChildIterator())
+            if (recipe->hasTagName("PRESET") && recipe->getStringAttribute("id") == id)
+                return recipe;
+    return nullptr;
+}
+
+PatchMetadata factoryMetadata(const juce::XmlElement& recipe)
+{
+    PatchMetadata patch;
+    patch.id = recipe.getStringAttribute("id");
+    patch.name = recipe.getStringAttribute("name");
+    patch.category = recipe.getStringAttribute("category");
+    patch.description = recipe.getStringAttribute("description");
+    patch.collection = foundations()->getStringAttribute("collection");
+    patch.tags = recipe.getStringAttribute("tags");
+    patch.author = foundations()->getStringAttribute("author");
+    return patch;
+}
 bool writeAtomically(const juce::File& file, const juce::String& contents)
 {
     if (!file.getParentDirectory().createDirectory())
@@ -59,6 +91,10 @@ PatchMetadata PatchState::readMetadata(const juce::ValueTree& tree)
     patch.category = xml->getStringAttribute("category", "Init").substring(0, 40);
     const auto id = xml->getStringAttribute("id");
     patch.id = validId(id) ? id : juce::String();
+    patch.description = xml->getStringAttribute("description").substring(0, 240);
+    patch.collection = xml->getStringAttribute("collection").substring(0, 80);
+    patch.tags = xml->getStringAttribute("tags").substring(0, 120);
+    patch.author = xml->getStringAttribute("author").substring(0, 80);
     patch.baseline = xml->getStringAttribute("baseline").substring(0, 32);
     juce::StringArray seenTargets;
     for (const auto* node : xml->getChildIterator())
@@ -90,6 +126,10 @@ void PatchState::writeMetadata(juce::ValueTree& tree, const PatchMetadata& patch
     xml.setAttribute("category", patch.category);
     xml.setAttribute("id", patch.id);
     xml.setAttribute("baseline", patch.baseline);
+    if (patch.description.isNotEmpty()) xml.setAttribute("description", patch.description);
+    if (patch.collection.isNotEmpty()) xml.setAttribute("collection", patch.collection);
+    if (patch.tags.isNotEmpty()) xml.setAttribute("tags", patch.tags);
+    if (patch.author.isNotEmpty()) xml.setAttribute("author", patch.author);
     for (size_t i = 0; i < patch.macros.size(); ++i)
     {
         auto* node = xml.createNewChildElement("MACRO");
@@ -137,13 +177,60 @@ bool PatchState::restore(const juce::ValueTree& input)
     return true;
 }
 
-void PatchState::resetToDefaults()
+juce::ValueTree PatchState::defaultState() const
 {
     auto tree = parameters.state.copyState();
     for (auto child : tree)
         if (const auto* parameter = parameters.state.getParameter(child.getProperty("id").toString()))
             child.setProperty("value", parameter->convertFrom0to1(parameter->getDefaultValue()), nullptr);
-    restore(tree);
+    return tree;
+}
+
+void PatchState::resetToDefaults() { restore(defaultState()); }
+
+bool PatchState::loadFactory(const juce::XmlElement& recipe)
+{
+    auto tree = defaultState();
+    auto patch = factoryMetadata(recipe);
+    juce::StringArray values, targets;
+    for (const auto* item : recipe.getChildIterator())
+    {
+        const auto id = item->getStringAttribute("id");
+        const auto* parameter = parameters.state.getParameter(id);
+        auto child = tree.getChildWithProperty("id", id);
+        if (parameter == nullptr || !child.isValid()) return false;
+        const auto validValue = [&](const char* key)
+        {
+            const auto value = item->getDoubleAttribute(key, std::numeric_limits<double>::quiet_NaN());
+            const auto range = parameter->getNormalisableRange();
+            return std::isfinite(value) && value >= range.start - 1e-5 && value <= range.end + 1e-5;
+        };
+        if (item->hasTagName("PARAM"))
+        {
+            if (values.contains(id) || !validValue("value")) return false;
+            values.add(id);
+            const auto native = float(item->getDoubleAttribute("value"));
+            const auto snapped = parameter->convertFrom0to1(parameter->convertTo0to1(native));
+            if (std::abs(native - snapped) > .005f) return false;
+            child.setProperty("value", snapped, nullptr);
+        }
+        else if (item->hasTagName("TARGET"))
+        {
+            const auto index = item->getIntAttribute("macro", -1);
+            if (!juce::isPositiveAndBelow(index, int(patch.macros.size())) || !isMacroTarget(*parameter)
+                || targets.contains(id) || !validValue("start") || !validValue("end") || !values.contains(id))
+                return false;
+            const auto start = float(item->getDoubleAttribute("start"));
+            const auto end = float(item->getDoubleAttribute("end"));
+            if (std::abs(float(child.getProperty("value")) - start) > .005f || start == end) return false;
+            targets.add(id);
+            patch.macros[size_t(index)].targets.push_back(
+                {id, parameter->convertTo0to1(start), parameter->convertTo0to1(end)});
+        }
+        else return false;
+    }
+    writeMetadata(tree, patch);
+    return restore(tree);
 }
 
 juce::String PatchState::fingerprint(const PatchMetadata& patch) const
@@ -248,7 +335,8 @@ void PatchState::applyMacro(size_t macro, float value, bool gestureAlreadyOpen)
         }
 }
 
-PresetLibrary::PresetLibrary(juce::File location) : directory(std::move(location))
+PresetLibrary::PresetLibrary(juce::File location, bool withFactory)
+    : directory(std::move(location)), includeFactory(withFactory)
 {
     const auto file = directory.getChildFile("favourites.txt");
     if (file.existsAsFile() && file.getSize() <= maximumPresetBytes)
@@ -283,7 +371,7 @@ std::vector<PresetLibrary::Entry> PresetLibrary::scan() const
             continue;
 
         auto patch = PatchState::readMetadata(tree);
-        if (validId(patch.id) && item.getFile().getFileNameWithoutExtension() == patch.id)
+        if (validId(patch.id) && !factoryRecipe(patch.id) && item.getFile().getFileNameWithoutExtension() == patch.id)
             entries.push_back({ item.getFile(), std::move(patch) });
 
         if (entries.size() >= maximumPresets)
@@ -294,12 +382,21 @@ std::vector<PresetLibrary::Entry> PresetLibrary::scan() const
         const auto byName = a.metadata.name.compareIgnoreCase(b.metadata.name);
         return byName == 0 ? a.metadata.id < b.metadata.id : byName < 0;
     });
+    if (includeFactory)
+        if (const auto* collection = foundations())
+        {
+            std::vector<Entry> factory;
+            for (const auto* recipe : collection->getChildIterator())
+                if (recipe->hasTagName("PRESET"))
+                    factory.push_back({{}, factoryMetadata(*recipe), true, recipe->getIntAttribute("note", 60)});
+            entries.insert(entries.begin(), factory.begin(), factory.end());
+        }
     return entries;
 }
 
 bool PresetLibrary::contains(const juce::String& id) const
 {
-    return validId(id) && directory.getChildFile(id + ".stratum").existsAsFile();
+    return validId(id) && !factoryRecipe(id) && directory.getChildFile(id + ".stratum").existsAsFile();
 }
 
 bool PresetLibrary::save(PatchState& state, const juce::String& name, const juce::String& category, bool saveAs) const
@@ -309,8 +406,12 @@ bool PresetLibrary::save(PatchState& state, const juce::String& name, const juce
     patch.category = category.trim().substring(0, 40);
     if (patch.name.isEmpty() || patch.category.isEmpty())
         return false;
+    if (!saveAs && factoryRecipe(patch.id)) return false;
     if (saveAs || !contains(patch.id))
+    {
         patch.id = juce::Uuid().toString();
+        patch.collection.clear();
+    }
     patch.baseline = state.fingerprint(patch);
     auto tree = state.capture();
     PatchState::writeMetadata(tree, patch);
@@ -322,6 +423,11 @@ bool PresetLibrary::save(PatchState& state, const juce::String& name, const juce
 
 bool PresetLibrary::load(PatchState& state, const Entry& entry) const
 {
+    if (entry.factory)
+    {
+        const auto* recipe = factoryRecipe(entry.metadata.id);
+        return includeFactory && recipe != nullptr && state.loadFactory(*recipe);
+    }
     const auto tree = read(entry.file);
     return tree.isValid() && PatchState::readMetadata(tree).id == entry.metadata.id && state.restore(tree);
 }
@@ -330,9 +436,9 @@ bool PresetLibrary::isFavorite(const juce::String& id) const { return favorites.
 
 bool PresetLibrary::toggleFavorite(const juce::String& id)
 {
-    if (!contains(id))
+    if (!contains(id) && !(includeFactory && factoryRecipe(id)))
         return false;
-    auto updated = favorites;
+    auto updated = PresetLibrary(directory, includeFactory).favorites;
     if (updated.contains(id)) updated.removeString(id);
     else updated.add(id);
     if (!writeAtomically(directory.getChildFile("favourites.txt"), updated.joinIntoString("\n")))

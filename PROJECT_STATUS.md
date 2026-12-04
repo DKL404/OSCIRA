@@ -1,6 +1,15 @@
 # OSCIRA project status
 
 
+## v0.8.2 - Starter Factory Presets
+
+- OSCIRA Foundations adds 50 embedded, read-only factory patches and retains the separate Init action. Factory IDs and ordering are explicit in Assets/Foundations.xml. User presets and favourites stay in the existing Precision library. Complete patch state is embedded in projects.
+- The browser distinguishes Factory and User, displays descriptions, filters by category and source, and supports search, favourites and Save As. The full catalogue and preset-specific native macro endpoints are in FACTORY_PRESETS.md.
+- Windows x64 Release and full native CTest passed. All 50 presets passed serialization, recall, audio, level, macro and late-tail checks. All 136 compiled parameter records matched accepted v0.8.1, and matched dry, wet and active-EQ projects rendered exactly. Audition WAVs and six browser scale renders are outside Git under build-v082/audition.
+- Tested peak across all preset and macro variants was 0.151241 FS. No render entered the ceiling. Worst late-tail RMS was 3.03357e-6 FS. Short transients had higher crest ratios than sustained sounds. These are technical checks and subjective listening is pending.
+- Paired 48 kHz / 64 sample native p95 averaged 29.65 microseconds for v0.8.1 and 29.35 for v0.8.2. Warm process-private memory was 154648576 and 155332608 bytes. Measurements are from the native harness. Keep the extreme-buffer investigation on the v0.9.1 backlog.
+- Precision retains 136 parameter records, both class IDs and 49 samples of reported latency. No new synthesis, DSP or host automation parameters. The owner has not yet tested v0.8.2 in FL Studio.
+
 ## v0.8.1 - Owner-accepted Precision parametric EQ
 
 - The owner confirmed overall manual FL Studio acceptance. Individual scenario outcomes and DAW CPU measurements were not reported. The earlier EQ issue was withdrawn after the owner found that global EQ was bypassed.

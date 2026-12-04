@@ -194,10 +194,10 @@ void checkBrowser(StratumEditor& editor, StratumProcessor& synth)
         if (auto* list = dynamic_cast<juce::ListBox*>(&item)) results = list;
     });
     require(query != nullptr && category != nullptr && results != nullptr, "Preset browser controls missing");
-    query->setText("Mineral");
+    query->setText("Mineral Air");
     query->onTextChange();
     require(results->getListBoxModel()->getNumRows() == 1, "Search did not isolate one preset");
-    category->setSelectedId(2, juce::sendNotificationSync); // Init is the first sorted category.
+    category->setSelectedId(2, juce::sendNotificationSync); // Bass is the first sorted category.
     require(results->getListBoxModel()->getNumRows() == 0, "Category did not narrow the query");
     category->setSelectedId(1, juce::sendNotificationSync);
     button(editor, "Load").onClick();

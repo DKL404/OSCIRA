@@ -19,13 +19,24 @@ void editorStyle(juce::TextEditor& field, const char* hint)
 }
 
 PresetBrowser::PresetBrowser(PatchState& state, juce::File location)
-    : patch(state), library(std::move(location))
+    : patch(state), library(std::move(location), true)
 {
     editorStyle(search, "Search preset name or category");
     editorStyle(name, "Preset name");
     editorStyle(categoryName, "Category");
     categories.setTitle("Preset category");
+    origin.setTitle("Preset origin");
+    origin.addItemList({"All presets", "Factory", "User"}, 1);
+    origin.setSelectedId(1, juce::dontSendNotification);
+    origin.onChange = [this] { filter(); };
+    description.setColour(juce::Label::textColourId, steel);
     list.setRowHeight(35);
+    init.onClick = [this]
+    {
+        patch.resetToDefaults();
+        filter();
+        report("Loaded Init", true);
+    };
     list.setColour(juce::ListBox::backgroundColourId, obsidian);
     list.setColour(juce::ListBox::outlineColourId, titanium);
     list.setOutlineThickness(1);
@@ -38,7 +49,7 @@ PresetBrowser::PresetBrowser(PatchState& state, juce::File location)
     {
         const auto row = list.getSelectedRow();
         if (!juce::isPositiveAndBelow(row, getNumRows()))
-            return report("Select a user preset to change its favourite state.");
+            return report("Select a preset to change its favourite state.");
         const auto& entry = entries[visible[static_cast<size_t>(row)]];
         if (!library.toggleFavorite(entry.metadata.id))
             return report("Could not set favourite for this preset.");
@@ -48,8 +59,8 @@ PresetBrowser::PresetBrowser(PatchState& state, juce::File location)
     commit.onClick = [this] { saveNamed(); };
     name.onReturnKey = [this] { saveNamed(); };
     categoryName.onReturnKey = [this] { saveNamed(); };
-    for (auto* item : std::array<juce::Component*, 10>{
-             &search, &name, &categoryName, &categories, &favoritesOnly, &list, &load, &star, &commit, &status })
+    for (auto* item : std::array<juce::Component*, 13>{
+             &search, &name, &categoryName, &categories, &favoritesOnly, &list, &load, &star, &commit, &status, &origin, &description, &init })
         addAndMakeVisible(*item);
 }
 
@@ -94,9 +105,12 @@ void PresetBrowser::filter()
     visible.clear();
     for (size_t i = 0; i < entries.size(); ++i)
     {
-        const auto& p = entries[i].metadata;
+        const auto& item = entries[i];
+        const auto& p = item.metadata;
+        const auto source = origin.getSelectedId();
+        if ((source == 2 && !item.factory) || (source == 3 && (item.factory || p.id.isEmpty()))) continue;
         if ((group.isEmpty() || p.category == group)
-            && (query.isEmpty() || p.name.containsIgnoreCase(query) || p.category.containsIgnoreCase(query))
+            && (query.isEmpty() || p.name.containsIgnoreCase(query) || p.category.containsIgnoreCase(query) || p.tags.containsIgnoreCase(query))
             && (!favoritesOnly.getToggleState() || library.isFavorite(p.id)))
             visible.push_back(i);
     }
@@ -104,7 +118,15 @@ void PresetBrowser::filter()
     const auto current = patch.get().id;
     const auto found = std::find_if(visible.begin(), visible.end(), [&](size_t i) { return entries[i].metadata.id == current; });
     list.selectRow(visible.empty() ? -1 : found == visible.end() ? 0 : static_cast<int>(std::distance(visible.begin(), found)));
+    if (found != visible.end()) list.scrollToEnsureRowIsOnscreen(list.getSelectedRow());
+    selectedRowsChanged(list.getSelectedRow());
     list.repaint();
+}
+
+void PresetBrowser::selectedRowsChanged(int row)
+{
+    description.setText(juce::isPositiveAndBelow(row, getNumRows())
+        ? entries[visible[static_cast<size_t>(row)]].metadata.description : juce::String(), juce::dontSendNotification);
 }
 
 int PresetBrowser::getNumRows() { return static_cast<int>(visible.size()); }
@@ -115,8 +137,15 @@ void PresetBrowser::paintListBoxItem(int row, juce::Graphics& g, int width, int 
         return;
     const auto& entry = entries[visible[static_cast<size_t>(row)]];
     g.fillAll(selected ? titanium : row % 2 == 0 ? obsidian : graphite);
-    print(g, entry.metadata.name, { 14, 0, width - 185, height }, 14.0f);
-    print(g, entry.metadata.category, { width - 160, 0, 110, height }, 12.0f, steel);
+    print(g, entry.metadata.name, { 14, 0, width - 290, height }, 14.0f);
+    print(g, entry.metadata.category, { width - 264, 0, 121, height }, 12.0f, steel);
+    print(g, entry.factory ? "Factory" : entry.metadata.id.isEmpty() ? "Init" : "User",
+          { width - 130, 0, 70, height }, 12.0f, entry.factory ? mint : steel);
+    if (entry.metadata.id == patch.get().id)
+    {
+        g.setColour(mint);
+        g.fillRect(0, 0, 3, height);
+    }
     if (library.isFavorite(entry.metadata.id))
         print(g, juce::String::charToString(0x2605), { width - 34, 0, 24, height }, 13.0f, mint);
 }
@@ -131,6 +160,7 @@ void PresetBrowser::loadRow(int row)
     else if (!library.load(patch, entry))
         return report("The preset could not be read.");
     list.selectRow(row);
+    list.repaint();
     report("Loaded " + entry.metadata.name, true);
 }
 
@@ -195,12 +225,17 @@ void PresetBrowser::resized()
     search.setBounds(top.removeFromLeft(juce::jmin(395, top.getWidth() / 2)));
     top.removeFromLeft(10);
     categories.setBounds(top.removeFromLeft(164));
+    top.removeFromLeft(8);
+    origin.setBounds(top.removeFromLeft(132));
+    top.removeFromLeft(8);
     favoritesOnly.setBounds(top.removeFromLeft(140));
     area.removeFromTop(10);
     auto bottom = area.removeFromBottom(32);
     load.setBounds(bottom.removeFromLeft(90));
     bottom.removeFromLeft(8);
     star.setBounds(bottom.removeFromLeft(140));
+    bottom.removeFromLeft(8);
+    init.setBounds(bottom.removeFromLeft(100));
     status.setBounds(bottom.reduced(8, 0));
     area.removeFromBottom(8);
     name.setVisible(naming);
@@ -216,6 +251,7 @@ void PresetBrowser::resized()
         commit.setBounds(form.removeFromLeft(110));
         area.removeFromTop(8);
     }
+    description.setBounds(area.removeFromBottom(26));
     list.setBounds(area);
 }
 

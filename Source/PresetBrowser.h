@@ -22,6 +22,7 @@ private:
     void paintListBoxItem(int, juce::Graphics&, int, int, bool) override;
     void listBoxItemDoubleClicked(int, const juce::MouseEvent&) override;
     void returnKeyPressed(int) override;
+    void selectedRowsChanged(int) override;
     void rebuild();
     void filter();
     void loadRow(int);
@@ -33,10 +34,11 @@ private:
     std::vector<PresetLibrary::Entry> entries;
     std::vector<size_t> visible;
     juce::TextEditor search, name, categoryName;
-    juce::ComboBox categories;
+    juce::ComboBox categories, origin;
     juce::ToggleButton favoritesOnly { "Favourites only" };
     juce::ListBox list { "Presets", this };
     juce::TextButton load { "Load" }, star { "Toggle favourite" }, commit { "Save preset" };
-    juce::Label status;
+    juce::TextButton init { "Load Init" };
+    juce::Label status, description;
     bool naming = false;
 };
