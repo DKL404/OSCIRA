@@ -1,6 +1,12 @@
 # OSCIRA project status
 
 
+## v0.8.3 - Wavetable architecture and feasibility checkpoint
+
+- The isolated Windows x64 Release research target and actual-cycle UI concept are under Research/v083. The proposed 146-record contract appends 10 records and retains the 136 accepted Precision records and 49-sample latency. No production implementation or acceptance tag.
+- The 2048-sample cubic bank met the measured stationary and motion quality gates with 3,342,336 bytes of shared cycle payload. Native isolated timings and the separately measured accepted v0.8.2 VST3 baseline are documented in Research/v083/README.md. Effects, full-host CPU, compatibility and MIDI lifecycle integration remain qualification gates.
+- Six original procedural families and 30 local audition WAVs were generated. The raw measurements, WAVs and build outputs are kept outside Git. Review the bounded production scope before integrating any wavetable changes.
+
 ## v0.8.2 - Owner-accepted Foundations
 
 - The owner reported 12/12 on the refined FL Studio retest. Precision opened correctly. Event Horizon and Midnight Keys had sufficient reverb without distortion, appropriate overall volume and useful Space controls. Midnight Keys retained articulation. Loud chords were clean. Earlier projects restored their original sound and factory reloads chose the refined sound. The owner reported no unexpected performance or stability issues.

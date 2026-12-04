@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>OSCIRA Precision wavetable concept</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101316;color:#e8edf0;font:14px system-ui}main{width:min(100% - 32px,900px);margin:24px auto}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #34424e;padding-bottom:14px}
+h1{font-size:21px;margin:0}h2{font-size:16px;margin:0 0 10px}.muted,small{color:#8a9a9e}article{padding:16px;margin-top:16px;background:linear-gradient(160deg,#252e35,#1a2025);border:1px solid #34424e;border-radius:7px}
+canvas{width:100%;height:auto;display:block;background:#11181b;border:1px solid #303d45;border-radius:5px}
+.controls{display:grid;grid-template-columns:minmax(160px,1fr) 2fr;gap:18px;margin:15px 0}.field{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select{background:#11181b;color:#e8edf0;border:1px solid #34424e;border-radius:3px;padding:6px}input{accent-color:#80e7c2;flex:1;min-width:90px}output{color:#80e7c2;font:14px monospace}
+.legend{display:flex;gap:18px;margin-top:9px;flex-wrap:wrap}.mint{color:#80e7c2}.purple{color:#a78bfa}footer{margin-top:14px;color:#8a9a9e}
+</style></head><body><main><header><h1>OSCIRA Precision</h1><small>Wavetable oscillator concept</small></header>
+<article><h2>Oscillator A</h2><div class="controls"><label class="field">Wavetable <select id="table"></select></label><label class="field">Position <input id="position" type="range" min="0" max="1000" value="420"><output id="percent"></output></label></div>
+<canvas id="stack" width="840" height="300" aria-label="Stacked wavetable frames"></canvas>
+<div class="legend"><span class="mint">Current interpolated cycle</span><span class="purple">Configured modulation range example · ±20%</span></div>
+</article><footer>Proposed oscillator view. Graph data comes from the research bank at 130.8 Hz / 48 kHz. The range indicator is illustrative and the demo has no audio or host connection.</footer></main>
+<script>
+const names=["Copper Morph","Prismatic Steps","Hollow Glass","Vowel Current","Alloy Shimmer","Cloud Fold"];
+const data=__FRAMES__;
+const table=document.querySelector("#table"),position=document.querySelector("#position"),percent=document.querySelector("#percent");
+const panel=document.querySelector("#stack"),ctx=panel.getContext("2d"),w=panel.width,h=panel.height;
+const cache=document.createElement("canvas"); cache.width=w;cache.height=h;
+const grid=cache.getContext("2d");
+for(const name of names)table.add(new Option(name));
+function trace(g,row,x,y,width,height,color,lineWidth){
+  g.beginPath();g.strokeStyle=color;g.lineWidth=lineWidth;
+  row.forEach((value,i)=>{const px=x+width*i/(row.length-1),py=y-value*height;if(i===0)g.moveTo(px,py);else g.lineTo(px,py)});
+  g.stroke();
+}
+function backdrop(){
+  grid.clearRect(0,0,w,h);grid.strokeStyle="#283139";
+  for(let i=0;i<=8;i++){grid.beginPath();grid.moveTo(34+i*96,14);grid.lineTo(34+i*96,266);grid.stroke();}
+  const rows=data[table.selectedIndex];
+  for(let i=0;i<rows.length;i++)trace(grid,rows[i],65+i*5,252-i*13.6,660-i*3,29,"#3c5c58",1);
+}
+function paint(){
+  ctx.clearRect(0,0,w,h);ctx.drawImage(cache,0,0);
+  const pos=Number(position.value)/1000,frame=pos*16,index=Math.min(15,Math.floor(frame)),u=frame-index;
+  const rows=data[table.selectedIndex];
+  const active=rows[index].map((a,i)=>a+u*(rows[index+1][i]-a));
+  trace(ctx,active,65+frame*5,252-frame*13.6,660-frame*3,29,"#80e7c2",2.4);
+  const low=Math.max(0,pos-.2),high=Math.min(1,pos+.2);
+  ctx.strokeStyle="#a78bfa";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(65+low*650,278);ctx.lineTo(65+high*650,278);ctx.stroke();
+  ctx.fillStyle="#80e7c2";ctx.fillRect(63+pos*650,274,4,8);
+  percent.textContent=(pos*100).toFixed(1)+"%";
+}
+table.addEventListener("change",()=>{backdrop();paint()});position.addEventListener("input",paint);backdrop();paint();
+</script></body></html>

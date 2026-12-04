@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22)
+project(OsciraWavetableFeasibility LANGUAGES CXX)
+add_executable(WavetableFeasibility WavetableFeasibility.cpp)
+target_compile_features(WavetableFeasibility PRIVATE cxx_std_17)
+if(MSVC)
+    target_compile_options(WavetableFeasibility PRIVATE /W4)
+endif()
